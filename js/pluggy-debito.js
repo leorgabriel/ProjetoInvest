@@ -127,7 +127,13 @@ export function ligarPluggyDebito(alvo,contasInternas,onAtualizar){
   const syncBtn=alvo.querySelector("#pdbSync");
   if(syncBtn) syncBtn.onclick=async()=>{
     syncBtn.disabled=true; syncBtn.textContent="Sincronizando…";
-    try{ const r=await sincronizarDebito(); toast(r.transacoes+" transações bancárias sincronizadas."); onAtualizar(); }
+    try{
+      const r=await sincronizarDebito();
+      toast(r.refreshStatus==="proxy_auto_sync"
+        ? r.transacoes+" transações lidas. MeuPluggy atualiza a conexão automaticamente; o app leu o snapshot disponível."
+        : r.transacoes+" transações bancárias sincronizadas.");
+      onAtualizar();
+    }
     catch(e){ erro(e); syncBtn.disabled=false; syncBtn.textContent="Sincronizar agora"; }
   };
 }

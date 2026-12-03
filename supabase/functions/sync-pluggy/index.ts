@@ -85,6 +85,16 @@ Deno.serve(async (req) => {
         refreshStatus = "triggered";
         const refreshData = await refresh.json().catch(() => ({}));
         if (refreshData?.executionStatus === "SUCCESS" || refreshData?.status === "UPDATED") refreshStatus = "success";
+      } else if (refresh.status === 400) {
+        const refreshError = await refresh.json().catch(() => ({}));
+        if (refreshError?.codeDescription === "MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED") {
+          // MeuPluggy proxy items are refreshed by the original personal service, not by PATCH.
+          // Continue reading the latest snapshot already available in the proxy.
+          refreshStatus = "proxy_auto_sync";
+        } else {
+          return json({ erro: "atualização da conta Pluggy falhou (400): " +
+            (refreshError?.message || "erro desconhecido") }, 502);
+        }
       } else if (refresh.status !== 409) {
         return json({ erro: "atualização da conta Pluggy falhou (" + refresh.status + "): " +
           (await refresh.text()).slice(0, 300) }, 502);
@@ -216,7 +226,7 @@ Deno.serve(async (req) => {
         }).eq("user_id", DONO).eq("pluggy_account_id", mapa.pluggy_account_id);
         if (erroCheckpoint) return json({ erro: erroCheckpoint.message }, 500);
       }
-      return json({ ok: true, contas: selecionadas.length, transacoes: total });
+      return json({ ok: true, contas: selecionadas.length, transacoes: total, refreshStatus });
     }
 
     const desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
