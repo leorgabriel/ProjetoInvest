@@ -24,9 +24,24 @@ async function buscarMapas(){
   return data||[];
 }
 
+const FALHA_KEY="pluggy-debito-ultima-falha";
+const INTERVALO_RETRY=60*60*1000;
+
 export async function sincronizarDebito(){
-  try{ localStorage.setItem(AUTO_KEY,String(Date.now())); }catch{}
-  return chamar("sync_debit");
+  try{
+    const r=await chamar("sync_debit");
+    try{ localStorage.setItem(AUTO_KEY,String(Date.now())); localStorage.removeItem(FALHA_KEY); }catch{}
+    return r;
+  }catch(e){
+    // A failure must not block the automatic sync for a whole day; retry after an hour.
+    try{ localStorage.setItem(FALHA_KEY,String(Date.now())); }catch{}
+    throw e;
+  }
+}
+
+function dataHoraBR(iso){
+  const d=new Date(iso);
+  return isNaN(d)?null:d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 }
 
 export async function carregarPluggyDebito(mes){
@@ -34,10 +49,14 @@ export async function carregarPluggyDebito(mes){
   try{
     let mapas=await buscarMapas();
     const ultima=Math.max(0,...mapas.map(x=>Date.parse(x.sincronizado_em||"")||0));
-    let ultimaTentativa=0;
-    try{ ultimaTentativa=Number(localStorage.getItem(AUTO_KEY))||0; }catch{}
+    let ultimaTentativa=0, ultimaFalha=0;
+    try{
+      ultimaTentativa=Number(localStorage.getItem(AUTO_KEY))||0;
+      ultimaFalha=Number(localStorage.getItem(FALHA_KEY))||0;
+    }catch{}
     let aviso=null;
-    if(mapas.length && Date.now()-Math.max(ultima,ultimaTentativa)>=INTERVALO_AUTO){
+    if(mapas.length && Date.now()-Math.max(ultima,ultimaTentativa)>=INTERVALO_AUTO
+       && Date.now()-ultimaFalha>=INTERVALO_RETRY){
       try{ await sincronizarDebito(); mapas=await buscarMapas(); }
       catch(e){ aviso=e.message; }
     }
@@ -129,9 +148,13 @@ export function ligarPluggyDebito(alvo,contasInternas,onAtualizar){
     syncBtn.disabled=true; syncBtn.textContent="Sincronizando…";
     try{
       const r=await sincronizarDebito();
+      const quando=r.itemAtualizadoEm?dataHoraBR(r.itemAtualizadoEm):null;
+      const idade=quando?" Dados da conexão de "+quando+".":"";
       toast(r.refreshStatus==="proxy_auto_sync"
-        ? r.transacoes+" transações lidas. MeuPluggy atualiza a conexão automaticamente; o app leu o snapshot disponível."
-        : r.transacoes+" transações bancárias sincronizadas.");
+        ? r.transacoes+" transações lidas. MeuPluggy atualiza a conexão automaticamente; o app leu o snapshot disponível."+idade
+        : r.refreshStatus==="triggered"
+          ? r.transacoes+" transações lidas. A atualização no banco ainda não terminou; sincronize de novo em alguns minutos."+idade
+          : r.transacoes+" transações bancárias sincronizadas."+idade);
       onAtualizar();
     }
     catch(e){ erro(e); syncBtn.disabled=false; syncBtn.textContent="Sincronizar agora"; }

@@ -154,13 +154,20 @@ Deno.serve(async (req) => {
         selecionadas.push({ mapa, contaPluggy, saldo: Number(saldo) });
       }
 
+      // Snapshot age: for MeuPluggy proxy items this is the only signal of how fresh the data is.
+      let itemAtualizadoEm: string | null = null;
+      const itemInfo = await fetch(API + "/items/" + encodeURIComponent(item), { headers: H });
+      if (itemInfo.ok) {
+        const it = await itemInfo.json().catch(() => ({}));
+        itemAtualizadoEm = it?.lastUpdatedAt || it?.updatedAt || null;
+      }
+
       const agora = new Date();
       const isoAgora = agora.toISOString();
       let total = 0;
       for (const { mapa, contaPluggy, saldo } of selecionadas) {
         const moeda = contaPluggy.currencyCode || contaPluggy.currency || null;
         const ativadoEm = CORTE_DEBITO_ISO;
-        const precisaBackfill = String(mapa.ativado_em || "").slice(0, 10) !== CORTE_DEBITO;
         const saldoBase = mapa.saldo_base == null ? saldo : mapa.saldo_base;
         const { error: erroSnapshot } = await service.from("pluggy_debito_conta").update({
           pluggy_account_name: contaPluggy.name || mapa.pluggy_account_name,
@@ -172,15 +179,12 @@ Deno.serve(async (req) => {
         }).eq("user_id", DONO).eq("pluggy_account_id", mapa.pluggy_account_id);
         if (erroSnapshot) return json({ erro: erroSnapshot.message }, 500);
 
-        // dateFrom is exclusive in the Pluggy API; start a day earlier and filter in BRT below.
+        // Always re-read by transaction date since the cutover: pending items that settle or change
+        // amount get refreshed, and the upsert keeps it idempotent. Start one day early to cover
+        // UTC vs. BRT boundaries; rows are filtered by the BRT date below.
         const desde = "2026-10-31";
-        const sincronizadoAnterior = !precisaBackfill && mapa.sincronizado_em
-          ? new Date(String(mapa.sincronizado_em)).toISOString()
-          : null;
-        const usaIncremental = !!sincronizadoAnterior;
-        const filtroNovo = usaIncremental
-          ? "&createdAtFrom=" + encodeURIComponent(sincronizadoAnterior)
-          : "&dateFrom=" + desde;
+        const filtroNovo = "&dateFrom=" + desde;
+        const vistos = new Set<string>();
         let prox: string | null = API + "/v2/transactions?accountId=" +
           encodeURIComponent(contaPluggy.id) + filtroNovo;
         let paginas = 0;
@@ -209,6 +213,7 @@ Deno.serve(async (req) => {
             payload: t,
             sincronizado_em: isoAgora,
           })).filter((t: any) => t.data && t.data >= CORTE_DEBITO);
+          for (const l of linhas) vistos.add(l.pluggy_id);
           if (linhas.length) {
             const { error } = await service.from("pluggy_debito_transacao")
               .upsert(linhas, { onConflict: "user_id,pluggy_id" });
@@ -218,7 +223,19 @@ Deno.serve(async (req) => {
         }
         if (prox) return json({ erro: "A paginação da Pluggy excedeu o limite de segurança; sincronização incompleta." }, 502);
 
-        // Only advance the cutover/sync cursor once the full backfill or incremental pass succeeded.
+        // The whole window was read, so staged rows missing from it were removed by the bank.
+        const { data: existentes, error: erroExist } = await service.from("pluggy_debito_transacao")
+          .select("pluggy_id").eq("user_id", DONO).eq("pluggy_account_id", String(contaPluggy.id));
+        if (erroExist) return json({ erro: erroExist.message }, 500);
+        const removidos = (existentes || []).map((x: any) => String(x.pluggy_id)).filter((id: string) => !vistos.has(id));
+        // Guard: an empty response (e.g. proxy hiccup) must not wipe the staging table.
+        if (removidos.length && vistos.size) {
+          const { error: erroDel } = await service.from("pluggy_debito_transacao").delete()
+            .eq("user_id", DONO).in("pluggy_id", removidos);
+          if (erroDel) return json({ erro: erroDel.message }, 500);
+        }
+
+        // Record the successful pass only after the full window was read.
         const { error: erroCheckpoint } = await service.from("pluggy_debito_conta").update({
           ativado_em: ativadoEm,
           sincronizado_em: isoAgora,
@@ -226,7 +243,7 @@ Deno.serve(async (req) => {
         }).eq("user_id", DONO).eq("pluggy_account_id", mapa.pluggy_account_id);
         if (erroCheckpoint) return json({ erro: erroCheckpoint.message }, 500);
       }
-      return json({ ok: true, contas: selecionadas.length, transacoes: total, refreshStatus });
+      return json({ ok: true, contas: selecionadas.length, transacoes: total, refreshStatus, itemAtualizadoEm });
     }
 
     const desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
