@@ -61,13 +61,58 @@ Deno.serve(async (req) => {
     }
 
     if (action === "sync_debit") {
+      // PATCH triggers a fresh collection with the institution before balances/transactions are read.
+      // The API may return 409 while Pluggy is refreshing; in that case, keep using the last successful snapshot.
+      let refreshStatus = "skipped";
+      const refresh = await fetch(API + "/items/" + encodeURIComponent(item), {
+        method: "PATCH",
+        headers: { ...H, "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (refresh.ok) {
+        refreshStatus = "triggered";
+        const refreshData = await refresh.json().catch(() => ({}));
+        if (refreshData?.executionStatus === "SUCCESS" || refreshData?.status === "UPDATED") refreshStatus = "success";
+      } else if (refresh.status !== 409) {
+        return json({ erro: "atualização da conta Pluggy falhou (" + refresh.status + "): " +
+          (await refresh.text()).slice(0, 300) }, 502);
+      } else {
+        refreshStatus = "already_updating";
+      }
+
+      // Give a triggered refresh time to finish collecting current account data.
+      if (refreshStatus === "triggered") {
+        for (let tentativa = 0; tentativa < 8; tentativa++) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          const itemStatusResponse = await fetch(API + "/items/" + encodeURIComponent(item), { headers: H });
+          if (!itemStatusResponse.ok) break;
+          const itemStatus = await itemStatusResponse.json();
+          if (itemStatus.executionStatus === "SUCCESS" || itemStatus.status === "UPDATED") {
+            refreshStatus = "success";
+            break;
+          }
+          if (["INVALID_CREDENTIALS", "LOGIN_ERROR", "USER_INPUT_REQUIRED", "PARTIAL_SUCCESS"].includes(itemStatus.executionStatus)) {
+            refreshStatus = String(itemStatus.executionStatus);
+            break;
+          }
+        }
+      }
+
+      if (refreshStatus === "INVALID_CREDENTIALS" || refreshStatus === "LOGIN_ERROR" || refreshStatus === "USER_INPUT_REQUIRED") {
+        return json({ erro: "A Pluggy precisa atualizar o acesso à conta bancária: " + refreshStatus + ". Abra a atualização da conexão na Pluggy antes de sincronizar novamente." }, 409);
+      }
+
+      const acAtualizada = await fetch(API + "/accounts?itemId=" + encodeURIComponent(item), { headers: H });
+      if (!acAtualizada.ok) return json({ erro: "contas Pluggy falhou (" + acAtualizada.status + ")" }, 502);
+      const contasAtualizadas = (await acAtualizada.json()).results || [];
+
       const { data: mapas, error: erroMapas } = await service.from("pluggy_debito_conta")
-        .select("pluggy_account_id,pluggy_account_name,conta_id,saldo_base,ativado_em")
+        .select("pluggy_account_id,pluggy_account_name,conta_id,saldo_base,ativado_em,sincronizado_em")
         .eq("user_id", DONO);
       if (erroMapas) return json({ erro: erroMapas.message }, 500);
-      if (!mapas?.length) return json({ ok: true, contas: 0, transacoes: 0 });
+      if (!mapas?.length) return json({ ok: true, contas: 0, transacoes: 0, refreshStatus });
 
-      const porId = new Map(contas.map((c: any) => [String(c.id), c]));
+      const porId = new Map(contasAtualizadas.map((c: any) => [String(c.id), c]));
       const selecionadas: any[] = [];
       for (const mapa of mapas) {
         const contaPluggy: any = porId.get(String(mapa.pluggy_account_id));
@@ -107,8 +152,15 @@ Deno.serve(async (req) => {
         if (erroSnapshot) return json({ erro: erroSnapshot.message }, 500);
 
         const desde = String(ativadoEm).slice(0, 10);
+        const sincronizadoAnterior = mapa.sincronizado_em
+          ? new Date(String(mapa.sincronizado_em)).toISOString()
+          : null;
+        const usaIncremental = !!sincronizadoAnterior;
+        const filtroNovo = usaIncremental
+          ? "&createdAtFrom=" + encodeURIComponent(sincronizadoAnterior)
+          : "&dateFrom=" + desde;
         let prox: string | null = API + "/v2/transactions?accountId=" +
-          encodeURIComponent(contaPluggy.id) + "&dateFrom=" + desde;
+          encodeURIComponent(contaPluggy.id) + filtroNovo;
         let paginas = 0;
         while (prox && paginas < 200) {
           paginas++;
@@ -120,7 +172,7 @@ Deno.serve(async (req) => {
           const m = n ? String(n).match(/[?&]?after=([^&]+)/) : null;
           const cursor = m ? decodeURIComponent(m[1]) : n;
           prox = !cursor ? null : API + "/v2/transactions?accountId=" +
-            encodeURIComponent(contaPluggy.id) + "&dateFrom=" + desde + "&after=" + encodeURIComponent(cursor);
+            encodeURIComponent(contaPluggy.id) + filtroNovo + "&after=" + encodeURIComponent(cursor);
           const linhas = (j.results || j.data || []).map((t: any) => ({
             user_id: DONO,
             pluggy_id: String(t.id),
