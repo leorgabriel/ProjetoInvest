@@ -41,8 +41,9 @@ export async function carregarPluggyDebito(mes){
       try{ await sincronizarDebito(); mapas=await buscarMapas(); }
       catch(e){ aviso=e.message; }
     }
-    const ini=mes+"-01";
-    const fimD=new Date(+mes.slice(0,4),+mes.slice(5,7),1);
+    const mesRef=String(mes).slice(0,7);
+    const ini=mesRef+"-01";
+    const fimD=new Date(+mesRef.slice(0,4),+mesRef.slice(5,7),1);
     const fim=fimD.getFullYear()+"-"+String(fimD.getMonth()+1).padStart(2,"0")+"-01";
     const ids=mapas.map(x=>x.pluggy_account_id);
     let transacoes=[];
