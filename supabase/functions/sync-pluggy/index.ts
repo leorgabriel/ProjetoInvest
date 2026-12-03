@@ -3,6 +3,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // Unico usuario autorizado (sandbox Open Finance).
 const DONO = "84591a7c-ebfc-4330-9d74-c09301009d11";
 const API = "https://api.pluggy.ai";
+const CORTE_DEBITO = "2026-11-01";
+const CORTE_DEBITO_ISO = "2026-11-01T00:00:00-03:00";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -24,6 +26,16 @@ function competencia(t: any): string | null {
 const valorBRL = (t: any) =>
   (t.currencyCode && t.currencyCode !== "BRL" && t.amountInAccountCurrency != null)
     ? t.amountInAccountCurrency : t.amount;
+function dataBancariaBR(t: any): string | null {
+  if (!t.date) return null;
+  const raw = String(t.date);
+  if (!raw.includes("T")) return raw.slice(0, 10);
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(raw));
+  const p = Object.fromEntries(partes.map((x) => [x.type, x.value]));
+  return p.year && p.month && p.day ? `${p.year}-${p.month}-${p.day}` : raw.slice(0, 10);
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -137,22 +149,22 @@ Deno.serve(async (req) => {
       let total = 0;
       for (const { mapa, contaPluggy, saldo } of selecionadas) {
         const moeda = contaPluggy.currencyCode || contaPluggy.currency || null;
-        const ativadoEm = mapa.ativado_em || isoAgora;
+        const ativadoEm = CORTE_DEBITO_ISO;
+        const precisaBackfill = String(mapa.ativado_em || "").slice(0, 10) !== CORTE_DEBITO;
         const saldoBase = mapa.saldo_base == null ? saldo : mapa.saldo_base;
         const { error: erroSnapshot } = await service.from("pluggy_debito_conta").update({
           pluggy_account_name: contaPluggy.name || mapa.pluggy_account_name,
           saldo_base: saldoBase,
           saldo_atual: saldo,
           moeda,
-          ativado_em: ativadoEm,
           saldo_atualizado_em: isoAgora,
-          sincronizado_em: isoAgora,
           atualizado_em: isoAgora,
         }).eq("user_id", DONO).eq("pluggy_account_id", mapa.pluggy_account_id);
         if (erroSnapshot) return json({ erro: erroSnapshot.message }, 500);
 
-        const desde = String(ativadoEm).slice(0, 10);
-        const sincronizadoAnterior = mapa.sincronizado_em
+        // dateFrom is exclusive in the Pluggy API; start a day earlier and filter in BRT below.
+        const desde = "2026-10-31";
+        const sincronizadoAnterior = !precisaBackfill && mapa.sincronizado_em
           ? new Date(String(mapa.sincronizado_em)).toISOString()
           : null;
         const usaIncremental = !!sincronizadoAnterior;
@@ -177,7 +189,7 @@ Deno.serve(async (req) => {
             user_id: DONO,
             pluggy_id: String(t.id),
             pluggy_account_id: String(contaPluggy.id),
-            data: t.date ? String(t.date).slice(0, 10) : null,
+            data: dataBancariaBR(t),
             descricao: t.description || "Movimentação bancária",
             valor: t.amount == null ? null : valorBRL(t),
             status: t.status || null,
@@ -186,7 +198,7 @@ Deno.serve(async (req) => {
             moeda: t.currencyCode || t.accountCurrencyCode || null,
             payload: t,
             sincronizado_em: isoAgora,
-          }));
+          })).filter((t: any) => t.data && t.data >= CORTE_DEBITO);
           if (linhas.length) {
             const { error } = await service.from("pluggy_debito_transacao")
               .upsert(linhas, { onConflict: "user_id,pluggy_id" });
@@ -195,6 +207,14 @@ Deno.serve(async (req) => {
           }
         }
         if (prox) return json({ erro: "A paginação da Pluggy excedeu o limite de segurança; sincronização incompleta." }, 502);
+
+        // Only advance the cutover/sync cursor once the full backfill or incremental pass succeeded.
+        const { error: erroCheckpoint } = await service.from("pluggy_debito_conta").update({
+          ativado_em: ativadoEm,
+          sincronizado_em: isoAgora,
+          atualizado_em: isoAgora,
+        }).eq("user_id", DONO).eq("pluggy_account_id", mapa.pluggy_account_id);
+        if (erroCheckpoint) return json({ erro: erroCheckpoint.message }, 500);
       }
       return json({ ok: true, contas: selecionadas.length, transacoes: total });
     }

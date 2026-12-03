@@ -112,7 +112,8 @@ export async function blocoPluggyDebito(dados,contasInternas){
     '<div class="val">'+(mapas.length?brl(total):"—")+'</div>'+cards+
     '<div class="mu" style="font-size:.76rem;line-height:1.5;margin-top:12px">'+
     'O saldo da carteira deste mês substitui o efeito dos lançamentos manuais das contas vinculadas. '+
-    'O histórico dos meses anteriores é preservado. O extrato ainda não cria lançamentos categorizados em Mês/Ano; '+
+    'O corte da integração é 01/11/2026; o extrato busca transações desde essa data. '+
+    'O histórico manual anterior é preservado. O extrato ainda não cria lançamentos categorizados em Mês/Ano; '+
     'não altera compras ou faturas de crédito.</div></div>'+ 
     (dados.aviso?'<div class="alerta" style="margin-top:10px"><span class="ic">&#9888;</span><span>'+esc(dados.aviso)+'</span></div>':"")+ 
     '<div class="grupo"><span>Contas automáticas</span><button class="chip" id="pdbMap">+ vincular</button></div>'+ 
@@ -144,8 +145,8 @@ async function sheetVincular(contasInternas,onAtualizar){
   if(!contasLivres.length) return toast("Cadastre outra forma de pagamento com espécie Débito antes de vincular.","e");
   const bg=sheet("Vincular conta bancária",
     '<div class="mu" style="font-size:.82rem;line-height:1.5;margin:-5px 0 14px">'+
-    'No primeiro sincronismo, o saldo bancário vira o saldo-base. Movimentações anteriores permanecem no histórico, '+
-    'mas deixam de compor a carteira atual para esta conta. Cartões não são elegíveis.</div>'+ 
+    'O corte será 01/11/2026: o sincronismo busca as movimentações bancárias desde essa data. '+
+    'O saldo bancário atual é usado para substituir o efeito manual na carteira. Cartões não são elegíveis.</div>'+
     '<label class="campo"><span>Conta da Pluggy</span><select class="inp" id="pdbExt">'+
     bancosLivres.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.nome)+
       (x.saldo==null?' · saldo indisponível':' · '+brl(x.saldo))+'</option>').join("")+'</select></label>'+ 
