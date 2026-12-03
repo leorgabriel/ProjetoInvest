@@ -122,3 +122,9 @@ O SQL de cada uma está registrado no painel, em Database > Migrations.
                                                (amountInAccountCurrency); data volta a ser a original. A aba de
                                                teste agrupa o cartão por fatura: compras - estornos - antecipações
                                                (pagamentos do ciclo além do maior, que quita a fatura anterior).
+56_pluggy_debito (pendente de aplicar)     2026-12-02  SQL em supabase/migrations/20261202120000_pluggy_debito.sql;
+                                               tabelas isoladas pluggy_debito_conta (mapeamento/saldo-base/snapshot)
+                                               e pluggy_debito_transacao (extrato), com RLS. Sincronização limitada
+                                               a contas BANK mapeadas. A aba Débito e caixa substitui, no saldo atual,
+                                               o efeito dos lançamentos manuais dessas contas pelo saldo Pluggy;
+                                               sem importação no modelo lancamento nesta etapa.

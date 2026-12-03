@@ -28,6 +28,8 @@ const valorBRL = (t: any) =>
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
+  const body = await req.json().catch(() => ({}));
+  const action = body?.action;
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const service = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -49,6 +51,101 @@ Deno.serve(async (req) => {
     const ac = await fetch(API + "/accounts?itemId=" + encodeURIComponent(item), { headers: H });
     if (!ac.ok) return json({ erro: "contas Pluggy falhou (" + ac.status + ")" }, 502);
     const contas = (await ac.json()).results || [];
+
+    if (action === "debit_accounts") {
+      return json({ contas: contas.filter((c: any) => c.type === "BANK").map((c: any) => ({
+        id: c.id, nome: c.name, tipo: c.type,
+        saldo: c.balance == null ? null : Number(c.balance),
+        moeda: c.currencyCode || c.currency || null,
+      })) });
+    }
+
+    if (action === "sync_debit") {
+      const { data: mapas, error: erroMapas } = await service.from("pluggy_debito_conta")
+        .select("pluggy_account_id,pluggy_account_name,conta_id,saldo_base,ativado_em")
+        .eq("user_id", DONO);
+      if (erroMapas) return json({ erro: erroMapas.message }, 500);
+      if (!mapas?.length) return json({ ok: true, contas: 0, transacoes: 0 });
+
+      const porId = new Map(contas.map((c: any) => [String(c.id), c]));
+      const selecionadas: any[] = [];
+      for (const mapa of mapas) {
+        const contaPluggy: any = porId.get(String(mapa.pluggy_account_id));
+        if (!contaPluggy || contaPluggy.type !== "BANK")
+          return json({ erro: "Uma conta mapeada não está mais disponível como conta bancária na Pluggy. Revise o mapeamento." }, 409);
+        const saldo = contaPluggy.balance;
+        if (saldo == null || !Number.isFinite(Number(saldo)))
+          return json({ erro: "A Pluggy não retornou saldo confiável para " + (contaPluggy.name || "uma conta mapeada") + ". Nenhum saldo foi substituído." }, 422);
+        const moeda = contaPluggy.currencyCode || contaPluggy.currency || null;
+        if (moeda && moeda !== "BRL")
+          return json({ erro: "A conta " + (contaPluggy.name || "mapeada") + " está em " + moeda + ". O caixa do app só pode substituir saldos em BRL." }, 422);
+        const { data: contaInterna, error: erroConta } = await service.from("conta_pagamento")
+          .select("id,especie").eq("id", mapa.conta_id).maybeSingle();
+        if (erroConta) return json({ erro: erroConta.message }, 500);
+        if (!contaInterna || contaInterna.especie !== "debito")
+          return json({ erro: "O mapeamento precisa apontar para uma conta interna de espécie Débito." }, 409);
+        selecionadas.push({ mapa, contaPluggy, saldo: Number(saldo) });
+      }
+
+      const agora = new Date();
+      const isoAgora = agora.toISOString();
+      let total = 0;
+      for (const { mapa, contaPluggy, saldo } of selecionadas) {
+        const moeda = contaPluggy.currencyCode || contaPluggy.currency || null;
+        const ativadoEm = mapa.ativado_em || isoAgora;
+        const saldoBase = mapa.saldo_base == null ? saldo : mapa.saldo_base;
+        const { error: erroSnapshot } = await service.from("pluggy_debito_conta").update({
+          pluggy_account_name: contaPluggy.name || mapa.pluggy_account_name,
+          saldo_base: saldoBase,
+          saldo_atual: saldo,
+          moeda,
+          ativado_em: ativadoEm,
+          saldo_atualizado_em: isoAgora,
+          sincronizado_em: isoAgora,
+          atualizado_em: isoAgora,
+        }).eq("user_id", DONO).eq("pluggy_account_id", mapa.pluggy_account_id);
+        if (erroSnapshot) return json({ erro: erroSnapshot.message }, 500);
+
+        const desde = String(ativadoEm).slice(0, 10);
+        let prox: string | null = API + "/v2/transactions?accountId=" +
+          encodeURIComponent(contaPluggy.id) + "&dateFrom=" + desde;
+        let paginas = 0;
+        while (prox && paginas < 200) {
+          paginas++;
+          const r = await fetch(prox, { headers: H });
+          if (!r.ok) return json({ erro: "transações de débito Pluggy falharam (" + r.status + "): " +
+            (await r.text()).slice(0, 300) }, 502);
+          const j = await r.json();
+          const n = j.next ?? j.nextCursor ?? j.cursor?.next ?? null;
+          const m = n ? String(n).match(/[?&]?after=([^&]+)/) : null;
+          const cursor = m ? decodeURIComponent(m[1]) : n;
+          prox = !cursor ? null : API + "/v2/transactions?accountId=" +
+            encodeURIComponent(contaPluggy.id) + "&dateFrom=" + desde + "&after=" + encodeURIComponent(cursor);
+          const linhas = (j.results || j.data || []).map((t: any) => ({
+            user_id: DONO,
+            pluggy_id: String(t.id),
+            pluggy_account_id: String(contaPluggy.id),
+            data: t.date ? String(t.date).slice(0, 10) : null,
+            descricao: t.description || "Movimentação bancária",
+            valor: t.amount == null ? null : valorBRL(t),
+            status: t.status || null,
+            categoria: t.category || null,
+            operation_type: t.operationType || null,
+            moeda: t.currencyCode || t.accountCurrencyCode || null,
+            payload: t,
+            sincronizado_em: isoAgora,
+          }));
+          if (linhas.length) {
+            const { error } = await service.from("pluggy_debito_transacao")
+              .upsert(linhas, { onConflict: "user_id,pluggy_id" });
+            if (error) return json({ erro: error.message }, 500);
+            total += linhas.length;
+          }
+        }
+        if (prox) return json({ erro: "A paginação da Pluggy excedeu o limite de segurança; sincronização incompleta." }, 502);
+      }
+      return json({ ok: true, contas: selecionadas.length, transacoes: total });
+    }
 
     const desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
     let total = 0;

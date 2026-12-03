@@ -3,6 +3,7 @@ import {MESES, S} from "./estado.js";
 import {$, esc, brl, comp, mesCorrente, hojeISO, num, toast, erro, sheet, fechar} from "./util.js";
 import {telaMes, linha, ligarSwipe, sheetItem, confirmarExclusao, formHTML, formEventos} from "./mes.js";
 import {abrir} from "./nav.js";
+import {carregarPluggyDebito, saldoPluggyAjustado, blocoPluggyDebito, ligarPluggyDebito} from "./pluggy-debito.js";
 
 /* Débito e caixa: sub-visão da tela Mês. Nada aqui altera Mês, Ano, projeção ou orçamento. */
 
@@ -28,6 +29,7 @@ const v0=x=>Number(x)||0;
 export async function telaDebito(){
   const c=comp(), alvo=$("#t-mes"), caixa=S.regime==="caixa";
   const temConta=(S.cad?.todasContas||[]).some(x=>ehDebito(x.especie));
+  const pluggy=await carregarPluggyDebito(c);
 
   const [l,cx,pend,ac]=await Promise.all([
     sb.from("v_lancamento").select("*").eq("competencia",c).in("conta_especie",SEM_FATURA)
@@ -62,7 +64,14 @@ export async function telaDebito(){
     const entrou=v0(X.entradas_recebidas)+v0(X.rateios_recebidos)+v0(X.entrada_debito);
     const A=ac.data||[], ini=A[0]?.inicio||"2026-11-01", s0=v0(A[0]?.saldo_inicial);
     const linhaA=A.find(x=>x.mes===c), antes=c<ini;
-    const cart=antes?null:(linhaA?v0(linhaA.acumulado):(A.length?v0(A[A.length-1].acumulado):s0));
+    let cart=antes?null:(linhaA?v0(linhaA.acumulado):(A.length?v0(A[A.length-1].acumulado):s0));
+    let pluggySaldoUsado=false;
+    if(!antes){
+      try{
+        const ajuste=await saldoPluggyAjustado(pluggy,A[0]?.inicio,c);
+        if(ajuste!=null){ cart+=ajuste; pluggySaldoUsado=true; }
+      }catch{ /* indisponibilidade da integração não interrompe o caixa já existente */ }
+    }
     const fluxo=v0(X.saldo_caixa);
     h+='<div class="hero"><div class="lbl"><span>Carteira ao fim de '+MESES[S.mes]+'</span>'+seg+'</div>'+
       (antes
@@ -77,6 +86,7 @@ export async function telaDebito(){
       '<div><small>Saiu no mês</small><b>'+brl(X.saidas_total)+'</b></div></div>'+
       '<div class="mu nota">Começa em '+brl(s0)+' em '+mesCurto(ini)+' e soma, mês a mês, o que foi pago ou '+
       'recebido de '+mesCurto(ini)+' em diante. '+
+      (pluggySaldoUsado?'As entradas e saídas do mês ainda refletem os lançamentos do app; o extrato Pluggy abaixo é separado. ':'')+
       '<button class="lnk" id="dIni">Mudar início</button></div></div>';
   }
 
@@ -103,6 +113,7 @@ export async function telaDebito(){
           'Marque faturas como pagas e entradas como recebidas na tela Mês.</div>')+'</div>';
   }
 
+  h+='<div id="pluggyDebitoBox"></div>';
   h+='<h2>Movimentações no débito</h2>';
   if(!temConta){
     h+='<div class="lista"><div class="vazio">Você ainda não tem uma conta de débito.<br>'+
@@ -115,6 +126,12 @@ export async function telaDebito(){
   }
   h+='<div style="height:30px"></div>';
   alvo.innerHTML=h;
+
+  const pdb=alvo.querySelector("#pluggyDebitoBox");
+  if(pdb){
+    pdb.innerHTML=await blocoPluggyDebito(pluggy,(S.cad?.todasContas||[]).filter(x=>x.especie==="debito"));
+    ligarPluggyDebito(pdb,(S.cad?.todasContas||[]),()=>telaDebito());
+  }
 
   ligarVisao(alvo);
   alvo.querySelectorAll("[data-rg]").forEach(b=>b.onclick=()=>{S.regime=b.dataset.rg;telaDebito();});
