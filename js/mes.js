@@ -541,10 +541,12 @@ function sheetOrcamento(catId,nome,atual){
 
 /* ---------------- a receber ---------------- */
 async function sheetReceber(pid,nome){
-  const [it,tot]=await Promise.all([
+  const [it,tot,ses]=await Promise.all([
     sb.from("rateio").select("id,recebido,percentual,valor,valor_recebido,data_recebimento,"+
       "lancamento:lancamento_id(descricao,valor,competencia)").eq("pessoa_id",pid),
-    sb.from("v_a_receber_pessoa").select("*").eq("pessoa_id",pid).maybeSingle()]);
+    sb.from("v_a_receber_pessoa").select("*").eq("pessoa_id",pid).maybeSingle(),
+    sb.auth.getSession()]);
+  const podeEmail=(ses.data?.session?.user?.email||"").toLowerCase()===EMAIL_DONO;
   if(it.error) return erro(it.error);
   const mes=(it.data||[]).filter(r=>r.lancamento&&r.lancamento.competencia===comp());
   const T=tot.data||{pendente:0,itens:0,desde:null};
@@ -568,6 +570,8 @@ async function sheetReceber(pid,nome){
         '<span class="vl'+(r.recebido?" ok":"")+'">'+brl(dif?r.valor_recebido:v)+'</span></button>';}).join("")
       :'<div class="vazio">Nada neste mês.</div>')+'</div>'+
     '<div style="height:12px"></div>'+
+    (podeEmail&&mes.some(r=>!r.recebido)?'<button class="btn sec" id="rEmail">Enviar cobrança do mês por e-mail</button>'+
+      '<div style="height:10px"></div>':'')+
     (mes.some(r=>!r.recebido)?'<button class="btn sec" id="rMes">Marcar o mês inteiro como recebido (valor combinado)</button>'+
       '<div style="height:10px"></div>':'')+
     (+T.pendente>0?'<button class="btn sec" id="rTudo">Quitar tudo que está em aberto</button>'+
@@ -584,9 +588,40 @@ async function sheetReceber(pid,nome){
     btn.disabled=false; btn.textContent=antes;
     if(error) return erro(error);
     fechar(); toast(data+" item(ns) marcado(s) como recebido."); telaMes();};
+  const be=bg.querySelector("#rEmail");
+  if(be) be.onclick=()=>sheetEmailCobranca(nome,mes.filter(r=>!r.recebido).map(r=>({d:r.lancamento.descricao,v:parte(r)})),
+    ()=>sheetReceber(pid,nome));
   const bm=bg.querySelector("#rMes"); if(bm) bm.onclick=quitar(comp());
   const bt=bg.querySelector("#rTudo"); if(bt) bt.onclick=quitar(null);
   bg.querySelector("#okR").onclick=()=>{fechar();telaMes();};
+}
+
+/* cobrança por e-mail (só para o dono): abre o app de e-mail já preenchido com os pendentes do mês */
+const EMAIL_DONO="leonardorgabriel8@gmail.com";
+const CHAVE_DEST="cobrancaEmailDest";
+function sheetEmailCobranca(nome,itens,voltar){
+  const mesTxt=MESES[S.mes]+"/"+S.ano, total=itens.reduce((s,x)=>s+x.v,0);
+  const bg=sheet("Cobrança de "+nome,
+    '<div class="mu" style="margin:-8px 0 14px;font-size:.86rem">'+itens.length+' itens pendentes de '+mesTxt+
+      ' · <b style="color:var(--tx)">'+brl(total)+'</b></div>'+
+    '<label class="campo"><span>E-mail do destinatário</span><input class="inp" id="eDest" type="email" '+
+      'inputmode="email" autocomplete="email" placeholder="nome@exemplo.com" value="'+
+      esc(localStorage.getItem(CHAVE_DEST)||"")+'"></label>'+
+    '<div class="mu" style="font-size:.76rem;margin:4px 0 0">Abre o seu app de e-mail com a mensagem pronta; é só conferir e enviar.</div>'+
+    '<div style="height:14px"></div><button class="btn" id="eOk">Abrir e-mail</button>'+
+    '<div style="height:10px"></div><button class="btn sec" id="eVoltar">Voltar</button>');
+  const inp=bg.querySelector("#eDest"); inp.focus();
+  bg.querySelector("#eOk").onclick=()=>{
+    const dest=inp.value.trim();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dest)){ toast("Informe um e-mail válido."); inp.focus(); return; }
+    localStorage.setItem(CHAVE_DEST,dest);
+    const corpo="Oi, "+nome+"!\n\nSegue o que ficou pendente de "+mesTxt+":\n\n"+
+      itens.map(x=>"• "+x.d+": "+brl(x.v)).join("\n")+
+      "\n\nTotal: "+brl(total)+"\n\nObrigado!";
+    location.href="mailto:"+encodeURIComponent(dest)+"?subject="+
+      encodeURIComponent("Valores de "+mesTxt)+"&body="+encodeURIComponent(corpo);
+  };
+  bg.querySelector("#eVoltar").onclick=voltar;
 }
 
 /* registrar o recebimento de um rateio: valor combinado ou outro valor (que passa a ser o valor final) */
