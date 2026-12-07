@@ -58,10 +58,22 @@ export async function telaMes(){
     if(dia<dias && av>0) proj=+R.gastos_bruto+(av/dia)*(dias-dia);
   }
 
-  let h=segVisao()+'<div class="hero"><div class="lbl"><span>Saldo de '+MESES[S.mes]+'</span>'+
+  // "quanto ainda cabe": os gastos já incluem fixos e parcelas gerados por preparar_mes
+  const pct=entrada>0?Math.min(100,gasto/entrada*100):(gasto>0?100:0);
+  const corBar=pct>=100?"var(--er)":pct>=85?"var(--wr)":"var(--ok)";
+  let porDia="";
+  if(limpo && c===mesCorrente() && R.saldo>0){
+    const d=new Date(), rest=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
+    porDia='<div class="pordia">'+brl(R.saldo/rest)+' por dia nos próximos '+rest+(rest>1?' dias':' dia')+'</div>';
+  }
+  let h=segVisao()+'<div class="hero"><div class="lbl"><span>'+(R.saldo<0?'Passou do limite de ':'Ainda cabe em ')+
+    MESES[S.mes]+'</span>'+
     '<div class="seg"><button data-lq="0"'+(S.liquido?"":' class="on"')+'>Bruto</button>'+
     '<button data-lq="1"'+(S.liquido?' class="on"':"")+'>Líquido</button></div></div>'+
-    '<div class="val '+(R.saldo<0?"er":"")+'">'+brl(R.saldo)+'</div><div class="duo">'+
+    '<div class="val '+(R.saldo<0?"er":"")+'">'+brl(Math.abs(R.saldo))+'</div>'+porDia+
+    '<div class="barra"><i style="width:'+pct.toFixed(1)+'%;background:'+corBar+'"></i></div>'+
+    '<div class="barlbl"><span>'+(entrada>0?Math.round(gasto/entrada*100)+'% das entradas':'sem entradas')+'</span>'+
+    '<span>'+brl(gasto)+' / '+brl(entrada)+'</span></div><div class="duo">'+
     '<div><small>Entradas</small><b class="ok">'+brl(entrada)+'</b></div>'+
     '<div><small>Gastos</small><b>'+brl(gasto)+'</b></div></div>'+
     (proj!==null?'<div class="mu" style="font-size:.78rem;margin-top:11px">No ritmo de hoje, o mês '+
