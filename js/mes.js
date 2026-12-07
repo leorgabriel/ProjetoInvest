@@ -495,11 +495,24 @@ export function formEventos(bg,x){
       categoria_id:bg.querySelector("#fCat").value||null,
       conta_id:contaId};
     btn.disabled=true; btn.textContent="Salvando…";
-    if(dataNova){
-      const {data:compNova,error:e1}=await sb.rpc("sugerir_competencia",
-        {p_conta:dados.conta_id,p_data:dataNova});
+    // Só recalcula a competência se a data ou a forma de pagamento mudaram. Parcelas e fixos
+    // guardam a data da compra original: recalcular direto jogaria a parcela 5/10 no mês da 1/10.
+    // Então desloca pela diferença entre a competência sugerida antes e depois da mudança.
+    const mudou=dataNova!==(x.data_compra||null) || contaId!==(x.conta_id||null);
+    if(dataNova && mudou){
+      const sug=(conta,data)=>sb.rpc("sugerir_competencia",{p_conta:conta,p_data:data});
+      const serie=x.origem==="parcelado"||x.origem==="fixo";
+      const [rn,ra]=await Promise.all([sug(contaId,dataNova),
+        serie&&x.data_compra?sug(x.conta_id||null,x.data_compra):Promise.resolve({data:null})]);
+      const e1=rn.error||ra.error;
       if(e1){ btn.disabled=false; btn.textContent="Salvar"; return erro(e1); }
-      dados.competencia=compNova;
+      if(!serie||!x.competencia) dados.competencia=rn.data;
+      else if(ra.data){
+        const meses=c=>+c.slice(0,4)*12+ +c.slice(5,7)-1;
+        const alvo=meses(x.competencia)+meses(rn.data)-meses(ra.data);
+        dados.competencia=Math.floor(alvo/12)+"-"+String(alvo%12+1).padStart(2,"0")+"-01";
+      }
+      // série sem data antiga: mantém a competência atual
     }
     const {error}=await sb.from("lancamento").update(dados).eq("id",x.id);
     btn.disabled=false; btn.textContent="Salvar";
