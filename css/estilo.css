@@ -278,6 +278,10 @@ button.cat:active{background:var(--s2)}
 .seg.visao button{flex:1;padding:8px 0;font-size:.8rem}
 .hero .nota{font-size:.74rem;line-height:1.45;margin-top:11px}
 .hero .lbl{gap:10px}
+.swipe.terc .item .nm,.swipe.terc .item .vl{opacity:.5}
+.swipe.terc .item .vl{text-decoration:line-through}
+.bdg.terc{background:#ffffff14;color:var(--mu);margin-left:4px}
+.item .vl small.bruto{display:block;font-size:.66rem;color:var(--mu);text-decoration:line-through;text-align:right}
 .kpis.proj{grid-template-columns:1fr 1fr 1fr;gap:8px}
 .kpis.proj .kpi b{font-size:.92rem}
 .projbar{display:block;height:3px;border-radius:9px;background:#ffffff10;margin-top:3px;overflow:hidden}

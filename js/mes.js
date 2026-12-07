@@ -54,23 +54,25 @@ export async function telaMes(){
   let proj=null;
   if(limpo && c===mesCorrente()){
     const d=new Date(), dia=d.getDate(), dias=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
-    const av=lanc.filter(x=>x.origem==="avista").reduce((s,x)=>s+ +x.valor,0);
-    if(dia<dias && av>0) proj=+R.gastos_bruto+(av/dia)*(dias-dia);
+    const av=lanc.filter(x=>x.origem==="avista").reduce((s,x)=>s+ +(S.liquido?x.valor_liquido:x.valor),0);
+    if(dia<dias && av>0) proj=+gasto+(av/dia)*(dias-dia);
   }
 
-  // "quanto ainda cabe": os gastos já incluem fixos e parcelas gerados por preparar_mes
+  // "quanto ainda cabe": os gastos já incluem fixos e parcelas gerados por preparar_mes;
+  // no líquido, rateios (ex.: empréstimo feito para outra pessoa) ficam fora dos dois lados
+  const sobra=entrada-gasto;
   const pct=entrada>0?Math.min(100,gasto/entrada*100):(gasto>0?100:0);
   const corBar=pct>=100?"var(--er)":pct>=85?"var(--wr)":"var(--ok)";
   let porDia="";
-  if(limpo && c===mesCorrente() && R.saldo>0){
+  if(limpo && c===mesCorrente() && sobra>0){
     const d=new Date(), rest=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
-    porDia='<div class="pordia">'+brl(R.saldo/rest)+' por dia nos próximos '+rest+(rest>1?' dias':' dia')+'</div>';
+    porDia='<div class="pordia">'+brl(sobra/rest)+' por dia nos próximos '+rest+(rest>1?' dias':' dia')+'</div>';
   }
-  let h=segVisao()+'<div class="hero"><div class="lbl"><span>'+(R.saldo<0?'Passou do limite de ':'Ainda cabe em ')+
+  let h=segVisao()+'<div class="hero"><div class="lbl"><span>'+(sobra<0?'Passou do limite de ':'Ainda cabe em ')+
     MESES[S.mes]+'</span>'+
     '<div class="seg"><button data-lq="0"'+(S.liquido?"":' class="on"')+'>Bruto</button>'+
     '<button data-lq="1"'+(S.liquido?' class="on"':"")+'>Líquido</button></div></div>'+
-    '<div class="val '+(R.saldo<0?"er":"")+'">'+brl(Math.abs(R.saldo))+'</div>'+porDia+
+    '<div class="val '+(sobra<0?"er":"")+'">'+brl(Math.abs(sobra))+'</div>'+porDia+
     '<div class="barra"><i style="width:'+pct.toFixed(1)+'%;background:'+corBar+'"></i></div>'+
     '<div class="barlbl"><span>'+(entrada>0?Math.round(gasto/entrada*100)+'% das entradas':'sem entradas')+'</span>'+
     '<span>'+brl(gasto)+' / '+brl(entrada)+'</span></div><div class="duo">'+
@@ -81,8 +83,8 @@ export async function telaMes(){
 
   const estouro=(gc.data||[]).filter(x=>+x.valor_esperado>0 && +x.valor_bruto>+x.valor_esperado);
   const avisos=[];
-  if(R.saldo<0) avisos.push(["er","&#9888;&#65039;","Saldo negativo",
-    "As saídas superaram as entradas em "+brl(Math.abs(R.saldo))+"."]);
+  if(sobra<0) avisos.push(["er","&#9888;&#65039;","Saldo negativo",
+    "As saídas superaram as entradas em "+brl(Math.abs(sobra))+"."]);
   estouro.forEach(x=>avisos.push(["","&#128201;","Orçamento estourado em "+x.categoria,
     brl(x.valor_bruto)+" de "+brl(x.valor_esperado)+", "+Math.round(x.valor_bruto/x.valor_esperado*100)+"% do limite."]));
   if((pe.data||[]).length) avisos.push(["","&#9999;&#65039;",(pe.data.length)+" lançamentos incompletos",
@@ -132,7 +134,7 @@ export async function telaMes(){
   else [["avista","À vista"],["parcelado","Parcelados"],["fixo","Contas fixas"]].forEach(([k,rot])=>{
     const g=lanc.filter(x=>x.origem===k);
     if(!g.length) return;
-    const s=g.reduce((a,x)=>a+Number(x.valor),0);
+    const s=g.reduce((a,x)=>a+Number(S.liquido?x.valor_liquido:x.valor),0);
     h+=subsecao("lanc-"+k,rot+' <i>'+g.length+'</i>','<b>'+brl(s)+'</b>',
       '<div class="lista">'+g.map(x=>linha(x)).join("")+'</div>');
   });
@@ -170,7 +172,8 @@ export async function telaMes(){
 
   const acha=id=>lanc.find(x=>x.id===id)||(pe.data||[]).find(x=>x.id===id);
   ligarVisao(alvo);
-  alvo.querySelectorAll("[data-lq]").forEach(b=>b.onclick=()=>{S.liquido=b.dataset.lq==="1";telaMes();});
+  alvo.querySelectorAll("[data-lq]").forEach(b=>b.onclick=()=>{S.liquido=b.dataset.lq==="1";
+    try{localStorage.setItem("liquido",S.liquido?"1":"0");}catch{}telaMes();});
   alvo.querySelectorAll(".pcard").forEach(b=>b.onclick=()=>sheetReceber(b.dataset.pes,b.dataset.nome));
   alvo.querySelectorAll("[data-fat]").forEach(b=>b.onclick=()=>
     sheetFatura(b.dataset.fat,b.dataset.nome,+b.dataset.v,b.dataset.pg==="1"));
@@ -196,14 +199,19 @@ export function linha(x,deb){
   const bd=x.parcela_num?'<span class="bdg">'+x.parcela_num+(x.parcelas_total?"/"+x.parcelas_total:"")+"</span>":
            (x.origem==="fixo"?'<span class="bdg">'+(x.pago?"pago":"fixo")+"</span>":"");
   const mes=S.noAno?'<span class="bdg">'+MESES[+x.competencia.slice(5,7)-1].slice(0,3)+"</span>":"";
-  return '<div class="swipe" data-sw="'+x.id+'"><div class="acoes">'+
+  // rateado 100% (ex.: empréstimo feito para outra pessoa): não é gasto seu
+  const terc=deb!==true && +x.valor>0 && x.valor_liquido!=null && Math.abs(+x.valor_liquido)<0.005;
+  const parcial=deb!==true && S.liquido && !terc && x.valor_liquido!=null && Math.abs(+x.valor_liquido- +x.valor)>0.004;
+  return '<div class="swipe'+(terc?" terc":"")+'" data-sw="'+x.id+'"><div class="acoes">'+
     '<button type="button" class="ed">Editar</button>'+
     '<button type="button" class="ex">Excluir</button></div>'+
     '<button class="item" data-id="'+x.id+'"><span class="dot" style="background:'+
     (x.categoria_cor||"#555")+'"></span><span class="ct"><span class="nm">'+esc(x.descricao)+bd+mes+
+    (terc?'<span class="bdg terc">de terceiro</span>':'')+
     '</span><span class="mt">'+esc(meta||"sem tipo")+'</span></span>'+
     (deb===true // débito: entrada +verde, saída vermelha (=== evita o índice do .map)
       ?'<span class="vl '+(x.valor<0?"ok":"er")+'">'+(x.valor<0?"+":"")+brl(Math.abs(x.valor))+'</span>'
+      :parcial?'<span class="vl">'+brl(x.valor_liquido)+'<small class="bruto">'+brl(x.valor)+'</small></span>'
       :'<span class="vl'+(x.valor<0?" ok":"")+'">'+brl(x.valor)+'</span>')+'</button></div>';
 }
 

@@ -7,20 +7,35 @@ import {$, esc, brl, mesCorrente} from "./util.js";
    − média dos gastos à vista dos 3 meses fechados anteriores. Parte da sobra do mês atual. */
 const addMes=(c,n)=>{const d=new Date(+c.slice(0,4),+c.slice(5,7)-1+n,1);
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";};
+/* Bruto ou líquido conforme o seletor da aba Mês (padrão: líquido, sem a parte dos outros) */
+const norm=m=>{const g=+(S.liquido?m.gastos_liquido:m.gastos_bruto), e=+(S.liquido?m.entradas_fixas:m.entradas_total);
+  return {...m,g,e,s:S.liquido?e-g:+m.saldo};};
+async function comprometido(cp){
+  if(!S.liquido) return cp.data||[];
+  const {data,error}=await sb.from("v_lancamento").select("competencia,origem,valor_liquido")
+    .in("origem",["parcelado","fixo"]).gt("competencia",mesCorrente())
+    .or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)").limit(5000);
+  if(error) return cp.data||[];
+  const por={};
+  data.forEach(x=>{const m=por[x.competencia]=por[x.competencia]||{competencia:x.competencia,parcelas:0,fixos:0,total:0};
+    const v=+x.valor_liquido||0; if(x.origem==="fixo") m.fixos+=v; else m.parcelas+=v; m.total+=v;});
+  return Object.values(por).filter(m=>Math.abs(m.total)>0.004).sort((a,b)=>a.competencia<b.competencia?-1:1).slice(0,24);
+}
 async function projecaoHTML(cps){
   const mc=mesCorrente(), ini=addMes(mc,-3);
   const [ra,en,av]=await Promise.all([
-    sb.from("v_resumo_mes").select("saldo").eq("competencia",mc).maybeSingle(),
+    sb.from("v_resumo_mes").select("*").eq("competencia",mc).maybeSingle(),
     sb.from("entrada").select("valor").eq("competencia",mc).eq("recorrente",true),
-    sb.from("v_lancamento").select("valor,competencia").eq("origem","avista")
+    sb.from("v_lancamento").select("valor,valor_liquido,competencia").eq("origem","avista")
       .or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)")
       .gte("competencia",ini).lt("competencia",mc).limit(2000)]);
   if(ra.error||en.error||av.error) return "";
   const renda=(en.data||[]).reduce((s,x)=>s+ +x.valor,0);
   const mesesAv=new Set((av.data||[]).map(x=>x.competencia)).size||1;
-  const variavel=(av.data||[]).reduce((s,x)=>s+ +x.valor,0)/mesesAv;
+  const variavel=(av.data||[]).reduce((s,x)=>s+ +(S.liquido?x.valor_liquido:x.valor),0)/mesesAv;
   const comp={}; cps.forEach(m=>comp[m.competencia]=+m.total);
-  let acc=+(ra.data?.saldo||0);
+  const R=ra.data?norm(ra.data):{s:0};
+  let acc=R.s;
   const linhas=[];
   for(let n=1;n<=12;n++){
     const c=addMes(mc,n), fixo=comp[c]||0, liq=renda-fixo-variavel;
@@ -31,7 +46,7 @@ async function projecaoHTML(cps){
       '<b class="'+(v<0?"er":"ok")+'">'+brl(v)+'</b></div>';};
   const maxAbs=Math.max(1,...linhas.map(l=>Math.abs(l.acc)));
   return '<h2>Projeção de saldo</h2><div class="mu" style="font-size:.76rem;margin:-4px 0 8px">'+
-    'Sobra acumulada a partir de hoje: entradas recorrentes ('+brl(renda)+'/mês) menos parcelas e fixos já '+
+    (S.liquido?'Só a sua parte (sem rateios, como empréstimos para terceiros). ':'')+'Sobra acumulada a partir de hoje: entradas recorrentes ('+brl(renda)+'/mês) menos parcelas e fixos já '+
     'lançados e a média de gastos à vista dos últimos meses ('+brl(variavel)+'/mês).</div>'+
     '<div class="kpis proj" style="margin-top:0">'+k(3)+k(6)+k(12)+'</div>'+
     '<details class="lista" style="margin-top:10px"><summary style="padding:13px 14px;cursor:pointer;list-style:none">'+
@@ -51,33 +66,39 @@ export async function telaAno(){
       .lte("competencia",S.ano+"-12-01").order("competencia"),
     sb.from("v_parcelas_futuras").select("*").order("competencia").limit(200),
     sb.from("v_comprometido").select("*").order("competencia").limit(24)]);
-  const ms=r.data||[];
-  const tot=ms.reduce((a,m)=>({e:a.e+ +m.entradas_total,g:a.g+ +m.gastos_bruto,
-    gl:a.gl+ +m.gastos_liquido,s:a.s+ +m.saldo}),{e:0,g:0,gl:0,s:0});
+  const ms=(r.data||[]).map(norm);
+  const tot=ms.reduce((a,m)=>({e:a.e+m.e,g:a.g+m.g,s:a.s+m.s}),{e:0,g:0,s:0});
 
-  const maxGasto=Math.max(1,...ms.map(m=>+m.gastos_bruto));
-  let h='<div class="hero" style="margin-top:16px"><div class="lbl"><span>Gastos por mês em '+S.ano+'</span></div>'+
+  const maxGasto=Math.max(1,...ms.map(m=>m.g));
+  let h='<div class="hero" style="margin-top:16px"><div class="lbl"><span>Gastos por mês em '+S.ano+(S.liquido?' · só a sua parte':' · bruto')+'</span></div>'+
     '<div class="graf" id="anoGraf">'+ms.map(m=>{
       const i=+m.competencia.slice(5,7)-1;
-      const alt=Math.max(3,Math.round(+m.gastos_bruto/maxGasto*120));
-      return '<button type="button" class="col'+(i===S.mes?" at":"")+'" data-i="'+i+'" data-v="'+m.gastos_bruto+'">'+
+      const alt=Math.max(3,Math.round(m.g/maxGasto*120));
+      return '<button type="button" class="col'+(i===S.mes?" at":"")+'" data-i="'+i+'" data-v="'+m.g+'">'+
         '<span class="barraM" style="height:'+alt+'px"></span><span class="lbl">'+MESES[i].slice(0,3)+'</span></button>';
     }).join("")+'</div>'+
     '<div class="grafCap" id="anoGrafCap">Toque em um mês para ver o valor.</div></div>';
 
-  const comGasto=ms.filter(m=>+m.gastos_bruto>0);
+  const comGasto=ms.filter(m=>m.g>0);
   if(comGasto.length){
-    const pior=comGasto.reduce((a,m)=>+m.gastos_bruto>+a.gastos_bruto?m:a);
-    const cat=await sb.from("v_gastos_categoria").select("categoria,valor_bruto")
-      .gte("competencia",S.ano+"-01-01").lte("competencia",S.ano+"-12-01");
+    const pior=comGasto.reduce((a,m)=>m.g>a.g?m:a);
     const porCat={};
-    (cat.data||[]).forEach(x=>porCat[x.categoria]=(porCat[x.categoria]||0)+ +x.valor_bruto);
+    if(S.liquido){
+      const cat=await sb.from("v_lancamento").select("categoria_nome,valor_liquido")
+        .gte("competencia",S.ano+"-01-01").lte("competencia",S.ano+"-12-01")
+        .or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)").limit(10000);
+      (cat.data||[]).forEach(x=>{const k=x.categoria_nome||"Sem categoria";porCat[k]=(porCat[k]||0)+ +x.valor_liquido;});
+    }else{
+      const cat=await sb.from("v_gastos_categoria").select("categoria,valor_bruto")
+        .gte("competencia",S.ano+"-01-01").lte("competencia",S.ano+"-12-01");
+      (cat.data||[]).forEach(x=>porCat[x.categoria]=(porCat[x.categoria]||0)+ +x.valor_bruto);
+    }
     const top=Object.entries(porCat).sort((a,b)=>b[1]-a[1])[0];
     h+='<h2>Fechamento do ano</h2><div class="kpis" style="margin-top:0">'+
       '<div class="kpi"><small>Média mensal de gastos</small><b>'+brl(tot.g/comGasto.length)+'</b></div>'+
-      '<div class="kpi"><small>Total gasto no ano</small><b>'+brl(tot.gl)+'</b></div>'+
+      '<div class="kpi"><small>Total gasto no ano</small><b>'+brl(tot.g)+'</b></div>'+
       '<div class="kpi"><small>Mês mais caro</small><b>'+MESES[+pior.competencia.slice(5,7)-1]+'</b>'+
-      '<small style="margin-top:2px">'+brl(pior.gastos_bruto)+'</small></div>'+
+      '<small style="margin-top:2px">'+brl(pior.g)+'</small></div>'+
       (top?'<div class="kpi"><small>Maior categoria</small><b>'+esc(top[0])+'</b>'+
       '<small style="margin-top:2px">'+brl(top[1])+'</small></div>':'')+'</div>';
   }
@@ -85,15 +106,15 @@ export async function telaAno(){
   h+='<h2>Mês a mês</h2><div class="lista" style="padding:4px 14px 10px"><table>'+
     "<tr><th>Mês</th><th>Entradas</th><th>Gastos</th><th>Saldo</th></tr>"+
     ms.map(m=>{const i=+m.competencia.slice(5,7)-1;
-      return "<tr"+(i===S.mes?' class="at"':"")+"><td>"+MESES[i].slice(0,3)+"</td><td>"+brl(m.entradas_total)+
-        "</td><td>"+brl(m.gastos_bruto)+'</td><td class="'+(m.saldo<0?"er":"ok")+'">'+brl(m.saldo)+"</td></tr>";
+      return "<tr"+(i===S.mes?' class="at"':"")+"><td>"+MESES[i].slice(0,3)+"</td><td>"+brl(m.e)+
+        "</td><td>"+brl(m.g)+'</td><td class="'+(m.s<0?"er":"ok")+'">'+brl(m.s)+"</td></tr>";
     }).join("")+"</table></div>";
 
-  const cps=cp.data||[];
+  const cps=await comprometido(cp);
   h+=await projecaoHTML(cps);
   if(cps.length){
     h+='<h2>Já comprometido à frente</h2><div class="mu" style="font-size:.76rem;margin:-4px 0 8px">'+
-      'Parcelas e contas fixas já lançadas nos próximos meses — antes de qualquer gasto novo.</div>'+
+      'Parcelas e contas fixas já lançadas nos próximos meses — antes de qualquer gasto novo'+(S.liquido?' (só a sua parte)':'')+'.</div>'+
       '<div class="lista" style="padding:4px 14px 10px"><table>'+
       '<tr><th>Mês</th><th>Parcelas</th><th>Fixos</th><th>Total</th></tr>'+
       cps.map(m=>'<tr><td>'+MESES[+m.competencia.slice(5,7)-1].slice(0,3)+"/"+m.competencia.slice(2,4)+

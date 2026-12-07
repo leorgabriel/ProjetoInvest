@@ -4,7 +4,7 @@ import {MESES} from "../estado.js";
 /* Filtros globais do painel. A última escolha fica no localStorage deste navegador. */
 const CHAVE="painel.filtros";
 const PADRAO={periodo:"12m",de:"",ate:"",categoria:"",conta:"",pessoa:"",
-  liquido:false,regime:"comp",debito:false};
+  liquido:true,regime:"comp",debito:false};
 const PERIODOS=[["mes","Mês atual"],["3m","Últimos 3 meses"],["6m","Últimos 6 meses"],
   ["12m","Últimos 12 meses"],["ano","Este ano"],["custom","Personalizado"]];
 
@@ -12,6 +12,8 @@ function ler(){ try{ return JSON.parse(localStorage.getItem(CHAVE))||{}; }catch{
 function gravar(){ try{ localStorage.setItem(CHAVE,JSON.stringify(F)); }catch{} }
 
 export const F={...PADRAO,...ler()};
+/* uma vez: líquido passou a ser o padrão (rateios como empréstimos para terceiros não são gasto seu) */
+try{ if(!localStorage.getItem("painel.liqPadrao")){ F.liquido=true; gravar(); localStorage.setItem("painel.liqPadrao","1"); } }catch{}
 
 /* filtro cruzado: vem de cliques nos gráficos, vale para a seção toda e não é salvo.
    categoria usa "nula" para "Sem categoria". */
