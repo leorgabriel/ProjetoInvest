@@ -68,7 +68,7 @@ export async function carregarPluggyDebito(mes){
     let transacoes=[];
     if(ids.length){
       const {data,error}=await sb.from(T_TRANS).select("pluggy_id,pluggy_account_id,data,descricao,valor,status,categoria,operation_type")
-        .in("pluggy_account_id",ids).gte("data",ini).lt("data",fim).order("data",{ascending:false}).limit(150);
+        .in("pluggy_account_id",ids).gte("data",ini).lt("data",fim).order("data",{ascending:false}).limit(2000);
       if(error) throw error;
       transacoes=data||[];
     }
@@ -125,7 +125,8 @@ export async function blocoPluggyDebito(dados,contasInternas){
     '<div class="item"><span class="dot" style="background:'+(t.status==="PENDING"?"var(--wr)":"var(--ac)")+'"></span>'+ 
     '<span class="ct"><span class="nm">'+esc(t.descricao||"Movimentação bancária")+'</span><span class="mt">'+
     (t.data?String(t.data).split("-").reverse().join("/"):"")+' · '+esc(t.categoria||t.operation_type||"sem categoria")+
-    (t.status?" · "+esc(t.status):"")+'</span></span><b class="vl">'+(t.valor==null?"—":brl(t.valor))+'</b></div>'
+    (t.status?" · "+esc(t.status):"")+'</span></span>'+(t.valor==null?'<b class="vl">—</b>':
+    '<b class="vl '+(+t.valor>0?"ok":+t.valor<0?"er":"")+'">'+(+t.valor>0?"+":"")+brl(t.valor)+'</b>')+'</div>'
   ).join("")+'</div>':'<div class="vazio">Nenhuma transação Pluggy neste mês.</div>';
   return '<div class="hero"><div class="lbl"><span>Contas bancárias Pluggy</span><span>'+mapas.length+' vinculada(s)</span></div>'+ 
     '<div class="val">'+(mapas.length?brl(total):"—")+'</div>'+cards+
