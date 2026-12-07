@@ -51,15 +51,29 @@ export async function telaDebito(){
   let h=segVisao();
 
   if(!caixa){
-    const ent=-lanc.filter(x=>v0(x.valor)<0).reduce((s,x)=>s+v0(x.valor),0);
-    const sai=lanc.filter(x=>v0(x.valor)>0).reduce((s,x)=>s+v0(x.valor),0);
+    // Linked accounts: the bank statement (Pluggy) replaces manual entries, so they are not counted twice.
+    const vinculadas=new Set((pluggy.mapas||[]).map(x=>x.conta_id));
+    const manuais=lanc.filter(x=>!vinculadas.has(x.conta_id));
+    const ignorados=lanc.length-manuais.length;
+    // App convention: positive = expense. Pluggy convention: negative = debit.
+    const tp=pluggy.transacoes||[];
+    const pEnt=tp.filter(x=>v0(x.valor)>0).reduce((s,x)=>s+v0(x.valor),0);
+    const pSai=-tp.filter(x=>v0(x.valor)<0).reduce((s,x)=>s+v0(x.valor),0);
+    const ent=-manuais.filter(x=>v0(x.valor)<0).reduce((s,x)=>s+v0(x.valor),0)+pEnt;
+    const sai=manuais.filter(x=>v0(x.valor)>0).reduce((s,x)=>s+v0(x.valor),0)+pSai;
     const res=ent-sai;
+    const partes=[];
+    if(tp.length) partes.push(tp.length+(tp.length===1?" movimentação":" movimentações")+" do extrato bancário (Pluggy)");
+    if(manuais.length) partes.push(manuais.length+(manuais.length===1?" lançamento manual":" lançamentos manuais"));
+    const origem=partes.length?partes.join(" + "):"Nenhuma movimentação";
     h+='<div class="hero"><div class="lbl"><span>Débito de '+MESES[S.mes]+'</span>'+seg+'</div>'+
       '<div class="val '+(res<0?"er":res>0?"ok":"")+'">'+(res>0?"+":"")+brl(res)+'</div><div class="duo">'+
       '<div><small>Entradas</small><b class="ok">+'+brl(ent)+'</b></div>'+
       '<div><small>Saídas</small><b class="er">'+brl(sai)+'</b></div></div>'+
-      '<div class="mu nota">Competência: '+lanc.length+(lanc.length===1?" lançamento":" lançamentos")+
-      ' no débito com data em '+MESES[S.mes]+'. Eles não entram na tela Mês, que mostra cartões, boletos e contas.</div></div>';
+      '<div class="mu nota">'+origem+' no débito em '+MESES[S.mes]+'.'+
+      (ignorados?' '+ignorados+(ignorados===1?" lançamento manual de conta vinculada foi ignorado":" lançamentos manuais de contas vinculadas foram ignorados")+
+        ' para não contar em dobro.':'')+
+      ' Não entram na tela Mês, que mostra cartões, boletos e contas.</div></div>';
   } else {
     const entrou=v0(X.entradas_recebidas)+v0(X.rateios_recebidos)+v0(X.entrada_debito);
     const A=ac.data||[], ini=A[0]?.inicio||"2026-11-01", s0=v0(A[0]?.saldo_inicial);
@@ -114,13 +128,14 @@ export async function telaDebito(){
   }
 
   h+='<div id="pluggyDebitoBox"></div>';
-  h+='<h2>Movimentações no débito</h2>';
+  h+='<h2>Lançamentos manuais no débito</h2>';
   if(!temConta){
     h+='<div class="lista"><div class="vazio">Você ainda não tem uma conta de débito.<br>'+
       'Cadastre uma em Ajustes, com espécie <b>Débito</b>, e escolha ela como forma de pagamento ao lançar.'+
       '<div style="height:12px"></div><button class="btn sec" id="dCad">Ir para Ajustes</button></div></div>';
   } else if(!lanc.length){
-    h+='<div class="lista"><div class="vazio">Nenhuma movimentação no débito em'+MESES[S.mes]+'.</div></div>';
+    h+='<div class="lista"><div class="vazio">Nenhum lançamento manual no débito em '+MESES[S.mes]+'.'+
+      ((pluggy.transacoes||[]).length?'<br>As movimentações do banco aparecem no extrato Pluggy acima.':'')+'</div></div>';
   } else {
     h+='<div class="lista">'+lanc.map(x=>linha(x,true)).join("")+'</div>';
   }
