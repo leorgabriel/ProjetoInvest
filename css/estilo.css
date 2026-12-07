@@ -278,6 +278,10 @@ button.cat:active{background:var(--s2)}
 .seg.visao button{flex:1;padding:8px 0;font-size:.8rem}
 .hero .nota{font-size:.74rem;line-height:1.45;margin-top:11px}
 .hero .lbl{gap:10px}
+.kpis.proj{grid-template-columns:1fr 1fr 1fr;gap:8px}
+.kpis.proj .kpi b{font-size:.92rem}
+.projbar{display:block;height:3px;border-radius:9px;background:#ffffff10;margin-top:3px;overflow:hidden}
+.projbar i{display:block;height:100%}
 .hero .val{margin-bottom:4px}
 .hero .pordia{font-size:.8rem;color:var(--mu)}
 .hero .barra{height:8px;border-radius:99px;background:#ffffff12;overflow:hidden;margin-top:12px}

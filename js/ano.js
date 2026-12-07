@@ -1,6 +1,48 @@
 import {sb} from "./supabase-client.js";
 import {MESES, S} from "./estado.js";
-import {$, esc, brl} from "./util.js";
+import {$, esc, brl, mesCorrente} from "./util.js";
+
+/* ---------------- projeção de saldo (3, 6 e 12 meses) ----------------
+   Por mês futuro: entradas recorrentes − comprometido (parcelas + fixos já lançados)
+   − média dos gastos à vista dos 3 meses fechados anteriores. Parte da sobra do mês atual. */
+const addMes=(c,n)=>{const d=new Date(+c.slice(0,4),+c.slice(5,7)-1+n,1);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";};
+async function projecaoHTML(cps){
+  const mc=mesCorrente(), ini=addMes(mc,-3);
+  const [ra,en,av]=await Promise.all([
+    sb.from("v_resumo_mes").select("saldo").eq("competencia",mc).maybeSingle(),
+    sb.from("entrada").select("valor").eq("competencia",mc).eq("recorrente",true),
+    sb.from("v_lancamento").select("valor,competencia").eq("origem","avista")
+      .or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)")
+      .gte("competencia",ini).lt("competencia",mc).limit(2000)]);
+  if(ra.error||en.error||av.error) return "";
+  const renda=(en.data||[]).reduce((s,x)=>s+ +x.valor,0);
+  const mesesAv=new Set((av.data||[]).map(x=>x.competencia)).size||1;
+  const variavel=(av.data||[]).reduce((s,x)=>s+ +x.valor,0)/mesesAv;
+  const comp={}; cps.forEach(m=>comp[m.competencia]=+m.total);
+  let acc=+(ra.data?.saldo||0);
+  const linhas=[];
+  for(let n=1;n<=12;n++){
+    const c=addMes(mc,n), fixo=comp[c]||0, liq=renda-fixo-variavel;
+    acc+=liq; linhas.push({c,fixo,liq,acc});
+  }
+  const k=n=>{const v=linhas[n-1].acc;
+    return '<div class="kpi"><small>Em '+n+' meses · '+MESES[+linhas[n-1].c.slice(5,7)-1].slice(0,3)+'</small>'+
+      '<b class="'+(v<0?"er":"ok")+'">'+brl(v)+'</b></div>';};
+  const maxAbs=Math.max(1,...linhas.map(l=>Math.abs(l.acc)));
+  return '<h2>Projeção de saldo</h2><div class="mu" style="font-size:.76rem;margin:-4px 0 8px">'+
+    'Sobra acumulada a partir de hoje: entradas recorrentes ('+brl(renda)+'/mês) menos parcelas e fixos já '+
+    'lançados e a média de gastos à vista dos últimos meses ('+brl(variavel)+'/mês).</div>'+
+    '<div class="kpis proj" style="margin-top:0">'+k(3)+k(6)+k(12)+'</div>'+
+    '<details class="lista" style="margin-top:10px"><summary style="padding:13px 14px;cursor:pointer;list-style:none">'+
+    'Mês a mês <span class="mu">▸</span></summary><div style="padding:4px 14px 10px"><table>'+
+    '<tr><th>Mês</th><th>Comprometido</th><th>Sobra</th><th>Acumulado</th></tr>'+
+    linhas.map(l=>'<tr><td>'+MESES[+l.c.slice(5,7)-1].slice(0,3)+"/"+l.c.slice(2,4)+'</td><td>'+brl(l.fixo)+
+      '</td><td class="'+(l.liq<0?"er":"")+'">'+brl(l.liq)+'</td><td><b class="'+(l.acc<0?"er":"ok")+'">'+
+      brl(l.acc)+'</b><span class="projbar"><i style="width:'+(Math.abs(l.acc)/maxAbs*100).toFixed(0)+
+      '%;background:'+(l.acc<0?"var(--er)":"var(--ok)")+'"></i></span></td></tr>').join("")+
+    '</table></div></details>';
+}
 
 /* ---------------- tela: ano ---------------- */
 export async function telaAno(){
@@ -48,6 +90,7 @@ export async function telaAno(){
     }).join("")+"</table></div>";
 
   const cps=cp.data||[];
+  h+=await projecaoHTML(cps);
   if(cps.length){
     h+='<h2>Já comprometido à frente</h2><div class="mu" style="font-size:.76rem;margin:-4px 0 8px">'+
       'Parcelas e contas fixas já lançadas nos próximos meses — antes de qualquer gasto novo.</div>'+
