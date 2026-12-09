@@ -3,14 +3,14 @@ const URL_ECHARTS="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.esm.m
 let echartsP=null;
 const carregarEcharts=()=>echartsP||(echartsP=import(URL_ECHARTS));
 
-/* cores: as do app (:root de estilo.css) + séries validadas para o fundo escuro
-   (azul, laranja, verde-água: passam nas checagens de daltonismo e contraste) */
-export const COR={tx:"#ECEDF0",mu:"#8B909C",bd:"#272A33",s1:"#131419",s2:"#1C1E26",
-  entradas:"#3987e5",gastos:"#d95926",saldo:"#199e70"};
+/* cores: as do app (:root de estilo.css). Séries: roxo, laranja, verde
+   (distinguíveis para daltonismo); vermelho só para alertas/negativos */
+export const COR={tx:"#F8F9FA",mu:"#808080",bd:"rgba(255,255,255,.06)",s1:"#1A1A1A",s2:"#2A2A2A",
+  entradas:"#7C5CFF",gastos:"#FF9E3D",saldo:"#34C77B",negativo:"#E7000B"};
 
 const BASE={
   backgroundColor:"transparent",
-  textStyle:{color:COR.mu,fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'},
+  textStyle:{color:COR.mu,fontFamily:'"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'},
   animationDuration:300,
   tooltip:{backgroundColor:COR.s2,borderColor:COR.bd,textStyle:{color:COR.tx,fontSize:12},
     extraCssText:"border-radius:10px;box-shadow:0 8px 24px #0008"}};

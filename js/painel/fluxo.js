@@ -88,7 +88,7 @@ function graficoSankey(D,pe,rerender){
   porPar.forEach((v,par)=>{ const [c,k]=par.split("|"); if(v>0.004&&porConta.get(c)>0.004) links.push({source:c,target:k,value:v}); });
 
   const usados=new Set(links.flatMap(l=>[l.source,l.target]));
-  const nos=[...usados].map(id=>({name:id,itemStyle:{color:cor[id]||"#8B909C",borderColor:COR.s1}}));
+  const nos=[...usados].map(id=>({name:id,itemStyle:{color:cor[id]||COR.mu,borderColor:COR.s1}}));
   $("#gSankeyNota").textContent=(X.categoria?"":"Clique numa categoria para filtrar. ")+
     (fora.length?"Fora do gráfico (saldo negativo no período): "+fora.join(", ")+".":"");
 
