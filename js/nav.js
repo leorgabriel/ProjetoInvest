@@ -1,6 +1,7 @@
 import {MESES, S} from "./estado.js";
 import {$, esc, sheet, fechar} from "./util.js";
 import {telaMes, sheetNovoLancamento} from "./mes.js";
+import {telaInicio} from "./inicio.js";
 import {telaAno} from "./ano.js";
 import {telaGuardado} from "./guardado.js";
 import {telaCadastros} from "./cadastros.js";
@@ -50,12 +51,13 @@ $("#nav").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
 $("#fab").onclick=()=>sheetNovoLancamento();
 $("#fabTopo").onclick=()=>sheetNovoLancamento();
 
-/* Compromissos: âncora dentro do Início (card próprio chega na Fase 4; até lá, faturas/pendências) */
+/* Compromissos: âncora no card "Contas a pagar" do Início, já aberto */
 async function irCompromissos(){
   await abrir("inicio");
-  const alvo=$("#card-compromissos")||document.querySelector('#t-inicio [data-sec="faturas"]')||
-    document.querySelector('#t-inicio [data-sec="pendencias"]');
-  if(alvo) alvo.scrollIntoView({behavior:"smooth",block:"start"});
+  const alvo=$("#card-compromissos");
+  if(!alvo) return;
+  const d=alvo.querySelector("details"); if(d) d.open=true;
+  alvo.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function sheetMais(){
@@ -130,13 +132,7 @@ export function abrir(t){
   window.scrollTo({top:0}); return carregar();
 }
 
-/* telas que ganham conteúdo nas próximas fases */
-function telaLancamentos(){
-  $("#t-lancamentos").innerHTML=vazio(ICO.lancamentos,"Lançamentos em construção",
-    "A nova lista (linha do tempo, busca e agrupamento por dia) chega na Fase 5. Por enquanto os lançamentos continuam no Início.",
-    {t:"Ir para o Início",id:"lancIrInicio"});
-  $("#lancIrInicio").onclick=()=>abrir("inicio");
-}
+/* tela que ganha conteúdo na Fase 7 */
 function telaAnalises(){
   $("#t-analises").innerHTML=ehPC()
     ? vazio(ICO.analises,"Análises","Os filtros, tabela e gráficos do painel entram aqui na Fase 7. Até lá, use o painel atual.",{t:"Abrir painel",id:"anAbrir"})
@@ -145,8 +141,8 @@ function telaAnalises(){
 }
 
 export function carregar(){
-  if(S.tela==="inicio") return telaMes();
-  if(S.tela==="lancamentos") return telaLancamentos();
+  if(S.tela==="inicio") return telaInicio();
+  if(S.tela==="lancamentos") return telaMes();   // lista atual; ganha o visual novo na Fase 5
   if(S.tela==="ano") return telaAno();
   if(S.tela==="guardado") return telaGuardado();
   if(S.tela==="cadastros") return telaCadastros();

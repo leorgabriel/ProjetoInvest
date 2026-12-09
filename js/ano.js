@@ -21,26 +21,15 @@ async function comprometido(cp){
     const v=+x.valor_liquido||0; if(x.origem==="fixo") m.fixos+=v; else m.parcelas+=v; m.total+=v;});
   return Object.values(por).filter(m=>Math.abs(m.total)>0.004).sort((a,b)=>a.competencia<b.competencia?-1:1).slice(0,24);
 }
+/* projeção pronta para outras telas (alerta de saldo no Início) */
+export async function projecaoSaldo(){
+  const cp=await sb.from("v_comprometido").select("*").order("competencia").limit(24);
+  return calcProjecao(await comprometido(cp));
+}
 async function projecaoHTML(cps){
-  const mc=mesCorrente(), ini=addMes(mc,-3);
-  const [ra,en,av]=await Promise.all([
-    sb.from("v_resumo_mes").select("*").eq("competencia",mc).maybeSingle(),
-    sb.from("entrada").select("valor").eq("competencia",mc).eq("recorrente",true),
-    sb.from("v_lancamento").select("valor,valor_liquido,competencia").eq("origem","avista")
-      .or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)")
-      .gte("competencia",ini).lt("competencia",mc).limit(2000)]);
-  if(ra.error||en.error||av.error) return "";
-  const renda=(en.data||[]).reduce((s,x)=>s+ +x.valor,0);
-  const mesesAv=new Set((av.data||[]).map(x=>x.competencia)).size||1;
-  const variavel=(av.data||[]).reduce((s,x)=>s+ +(S.liquido?x.valor_liquido:x.valor),0)/mesesAv;
-  const comp={}; cps.forEach(m=>comp[m.competencia]=+m.total);
-  const R=ra.data?norm(ra.data):{s:0};
-  let acc=R.s;
-  const linhas=[];
-  for(let n=1;n<=12;n++){
-    const c=addMes(mc,n), fixo=comp[c]||0, liq=renda-fixo-variavel;
-    acc+=liq; linhas.push({c,fixo,liq,acc});
-  }
+  const p=await calcProjecao(cps);
+  if(!p) return "";
+  const {linhas,renda,variavel}=p;
   const k=n=>{const v=linhas[n-1].acc;
     return '<div class="kpi"><small>Em '+n+' meses · '+MESES[+linhas[n-1].c.slice(5,7)-1].slice(0,3)+'</small>'+
       '<b class="'+(v<0?"er":"ok")+'">'+brl(v)+'</b></div>';};
@@ -57,6 +46,28 @@ async function projecaoHTML(cps){
       brl(l.acc)+'</b><span class="projbar"><i style="width:'+(Math.abs(l.acc)/maxAbs*100).toFixed(0)+
       '%;background:'+(l.acc<0?"var(--er)":"var(--ok)")+'"></i></span></td></tr>').join("")+
     '</table></div></details>';
+}
+async function calcProjecao(cps){
+  const mc=mesCorrente(), ini=addMes(mc,-3);
+  const [ra,en,av]=await Promise.all([
+    sb.from("v_resumo_mes").select("*").eq("competencia",mc).maybeSingle(),
+    sb.from("entrada").select("valor").eq("competencia",mc).eq("recorrente",true),
+    sb.from("v_lancamento").select("valor,valor_liquido,competencia").eq("origem","avista")
+      .or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)")
+      .gte("competencia",ini).lt("competencia",mc).limit(2000)]);
+  if(ra.error||en.error||av.error) return null;
+  const renda=(en.data||[]).reduce((s,x)=>s+ +x.valor,0);
+  const mesesAv=new Set((av.data||[]).map(x=>x.competencia)).size||1;
+  const variavel=(av.data||[]).reduce((s,x)=>s+ +(S.liquido?x.valor_liquido:x.valor),0)/mesesAv;
+  const comp={}; cps.forEach(m=>comp[m.competencia]=+m.total);
+  const R=ra.data?norm(ra.data):{s:0};
+  let acc=R.s;
+  const linhas=[];
+  for(let n=1;n<=12;n++){
+    const c=addMes(mc,n), fixo=comp[c]||0, liq=renda-fixo-variavel;
+    acc+=liq; linhas.push({c,fixo,liq,acc});
+  }
+  return {linhas,renda,variavel};
 }
 
 /* ---------------- tela: ano ---------------- */

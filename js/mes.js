@@ -22,7 +22,7 @@ function subsecao(id,labelHTML,totalHTML,corpoHTML){
 
 /* ---------------- tela: mês ---------------- */
 export async function telaMes(){
-  const c=comp(), alvo=$("#t-inicio");
+  const c=comp(), alvo=$("#t-lancamentos");
   if(!preparados.has(c) && c>=mesCorrente()){
     preparados.add(c);
     try{ await sb.rpc("preparar_mes",{p_competencia:c}); }catch(e){}
@@ -522,12 +522,12 @@ export function formEventos(bg,x){
       const i=+dados.competencia.slice(5,7)-1;
       toast("Salvo. Movido para a fatura de "+MESES[i]+"/"+dados.competencia.slice(2,4)+".");
     } else toast("Salvo.");
-    telaMes();
+    carregar();
   };
 }
 
 /* ---------------- fatura ---------------- */
-async function sheetFatura(contaId,nome,valor,pago){
+export async function sheetFatura(contaId,nome,valor,pago){
   const {data,error}=await sb.from("v_lancamento").select("*")
     .eq("competencia",comp()).eq("conta_id",contaId)
     .order("data_compra",{ascending:false,nullsFirst:false});
@@ -550,11 +550,11 @@ async function sheetFatura(contaId,nome,valor,pago){
     const {error}=await sb.from("fatura").upsert({conta_id:contaId,competencia:comp(),pago:p,
       data_pagamento:p?hojeISO():null},{onConflict:"conta_id,competencia"});
     if(error) return erro(error);
-    toast(p?"Fatura marcada como paga.":"Fatura reaberta."); telaMes();};
+    toast(p?"Fatura marcada como paga.":"Fatura reaberta."); carregar();};
 }
 
 /* ---------------- orçamento ---------------- */
-function sheetOrcamento(catId,nome,atual){
+export function sheetOrcamento(catId,nome,atual){
   const bg=sheet("Limite de "+nome,
     '<label class="campo"><span>Limite mensal</span><input class="inp" id="oVal" inputmode="decimal" '+
     'placeholder="0,00" value="'+(atual>0?Number(atual).toFixed(2).replace(".",","):"")+'"></label>'+
@@ -569,11 +569,11 @@ function sheetOrcamento(catId,nome,atual){
       p_valor:isNaN(v)?null:v,p_propagar:bg.querySelector("#oProp").checked});
     btn.disabled=false; btn.textContent="Salvar";
     if(error) return erro(error);
-    fechar(); toast("Limite salvo."); telaMes();};
+    fechar(); toast("Limite salvo."); carregar();};
 }
 
 /* ---------------- a receber ---------------- */
-async function sheetReceber(pid,nome){
+export async function sheetReceber(pid,nome){
   const [it,tot,ses]=await Promise.all([
     sb.from("rateio").select("id,recebido,percentual,valor,valor_recebido,data_recebimento,"+
       "lancamento:lancamento_id(descricao,valor,competencia)").eq("pessoa_id",pid),
@@ -620,13 +620,13 @@ async function sheetReceber(pid,nome){
     const {data,error}=await sb.rpc("marcar_recebido",{p_pessoa:pid,p_competencia:mc});
     btn.disabled=false; btn.textContent=antes;
     if(error) return erro(error);
-    fechar(); toast(data+" item(ns) marcado(s) como recebido."); telaMes();};
+    fechar(); toast(data+" item(ns) marcado(s) como recebido."); carregar();};
   const be=bg.querySelector("#rEmail");
   if(be) be.onclick=()=>sheetEmailCobranca(nome,mes.filter(r=>!r.recebido).map(r=>({d:r.lancamento.descricao,v:parte(r)})),
     ()=>sheetReceber(pid,nome));
   const bm=bg.querySelector("#rMes"); if(bm) bm.onclick=quitar(comp());
   const bt=bg.querySelector("#rTudo"); if(bt) bt.onclick=quitar(null);
-  bg.querySelector("#okR").onclick=()=>{fechar();telaMes();};
+  bg.querySelector("#okR").onclick=()=>{fechar();carregar();};
 }
 
 /* cobrança por e-mail (só para o dono): abre o app de e-mail já preenchido com os pendentes do mês */
@@ -704,7 +704,7 @@ function sheetRecebimento(r,parte,voltar){
 }
 
 /* ---------------- entradas ---------------- */
-function sheetEntrada(x){
+export function sheetEntrada(x){
   const novo=!x;
   x=x||{descricao:"",valor:"",recorrente:true,recebido:false};
   const bg=sheet(novo?"Nova entrada":"Editar entrada",
@@ -732,14 +732,14 @@ function sheetEntrada(x){
                       :await sb.from("entrada").update(dados).eq("id",x.id);
     btn.disabled=false; btn.textContent=novo?"Criar":"Salvar";
     if(error) return erro(error);
-    fechar(); toast("Salvo."); telaMes();
+    fechar(); toast("Salvo."); carregar();
   };
 
   const d=bg.querySelector("#eDel");
   d&&(d.onclick=async()=>{
     const {error}=await sb.from("entrada").delete().eq("id",x.id);
     if(error) return erro(error);
-    fechar(); toast("Excluída."); telaMes();});
+    fechar(); toast("Excluída."); carregar();});
 }
 
 /* ---------------- item: ações ---------------- */
@@ -757,7 +757,8 @@ export function sheetItem(x){
   bg.querySelector("#iPago")?.addEventListener("change",async e=>{
     const {error}=await sb.from("lancamento").update({pago:e.target.checked,
       data_pagamento:e.target.checked?hojeISO():null}).eq("id",x.id);
-    error?erro(error):toast(e.target.checked?"Marcado como pago.":"Marcado como a pagar.");});
+    if(error) return erro(error);
+    toast(e.target.checked?"Marcado como pago.":"Marcado como a pagar."); carregar();});
   const bRec=bg.querySelector("#iRec");
   if(bRec) bRec.onclick=()=>sheetEditarFixo(x);
   bg.querySelector("#iEd").onclick=()=>formEventos(sheet("Editar",formHTML(x)),x);

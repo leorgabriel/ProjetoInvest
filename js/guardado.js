@@ -74,7 +74,7 @@ export async function telaGuardado(){
 
 /* saldo acumulado dos movimentos, sempre partindo de zero.
    Com menos de 2 meses de histórico, um ponto por dia com movimento; depois, um por mês. */
-function evolucao(movs){
+export function evolucao(movs){
   if(!movs.length) return [];
   const diario=new Set(movs.map(m=>m.data.slice(0,7))).size<2;
   const chave=d=>diario?d:d.slice(0,7);

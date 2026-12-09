@@ -496,3 +496,80 @@ button.cat:active{background:var(--s2)}
 
 /* alvos de toque mínimos */
 .topoMes,.lateral__item,.pilula-nav button{min-height:44px}
+
+/* =========================================================
+   Tela Início (redesign, Fase 4)
+   ========================================================= */
+#t-inicio{padding-top:var(--e4)}
+.grade-inicio{align-items:start}
+.grade-inicio .card{scroll-margin-top:80px}
+.nota{margin:0;font-size:var(--f-xs)}
+.card .barra{margin-top:0}
+.link-card{color:var(--ac);font-size:var(--f-sm);font-weight:600;padding:var(--e2);margin:calc(-1*var(--e2));
+  border-radius:var(--r-sm);white-space:nowrap;min-height:36px}
+.link-card:hover{background:var(--ac-s)}
+.card .abas{flex:0 1 auto}
+.card__topo{flex-wrap:wrap}
+.valor-g.er{color:#FF5A5F}
+
+/* avisos no topo */
+.aviso{display:flex;align-items:center;gap:var(--e3);padding:var(--e3) var(--e4);margin-bottom:var(--e3);
+  border-radius:var(--r);border:1px solid var(--bd);background:var(--s1)}
+.aviso__ico{font-size:18px;flex:0 0 auto}
+.aviso__txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:var(--f-sm)}
+.aviso__txt span{color:var(--tx2);font-size:var(--f-xs)}
+.aviso--er{background:var(--er-s);border-color:rgba(231,0,11,.35)}
+.aviso--wr{background:var(--wr-s);border-color:rgba(255,158,61,.3)}
+.aviso--ac{background:var(--ac-s);border-color:rgba(124,92,255,.3)}
+
+/* rosca + ranking */
+.rosca-wrap{position:relative}
+.rosca-centro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;text-align:center}
+.rosca-centro small{font-size:var(--f-xs);color:var(--mu)}
+.rosca-centro b{font-size:var(--f-md)}
+.ranking{display:flex;flex-direction:column}
+.rank{display:flex;align-items:center;gap:var(--e3);min-height:44px;padding:var(--e1) 0;width:100%;text-align:left;
+  border-bottom:1px solid var(--bd);font-size:var(--f-sm)}
+.rank:last-child{border-bottom:none}
+.rank__nome{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank__pct{color:var(--mu);font-size:var(--f-xs);width:36px;text-align:right}
+.rank__v{font-weight:600;min-width:92px;text-align:right}
+.orc{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;padding:var(--e2) 0;min-height:44px}
+.orc__l{display:flex;justify-content:space-between;gap:var(--e2);font-size:var(--f-sm)}
+.orc__l .mu{font-size:var(--f-xs);white-space:nowrap}
+
+/* contas a pagar */
+.contas>summary{display:flex;align-items:center;gap:var(--e3);cursor:pointer;list-style:none;min-height:44px}
+.contas>summary::-webkit-details-marker{display:none}
+.contas>summary .caret{width:16px;height:16px;stroke:var(--mu);fill:none;stroke-width:2.2;stroke-linecap:round;
+  stroke-linejoin:round;transition:transform .15s;flex:0 0 auto}
+.contas[open]>summary .caret{transform:rotate(180deg)}
+.contas[open]>summary{margin-bottom:var(--e2)}
+.contas__icos{display:flex}
+.contas__icos .cat-ico{width:28px;height:28px;flex-basis:28px;border-radius:50%;border:2px solid var(--s1);margin-left:-8px;
+  background:color-mix(in srgb,var(--c) 35%,var(--s1))}
+.contas__icos .cat-ico:first-child{margin-left:0}
+.contas__txt{flex:1;display:flex;flex-direction:column;font-size:var(--f-sm)}
+.contas__txt .mu{font-size:var(--f-xs)}
+button.linha-lanc{width:100%;text-align:left}
+button.linha-lanc:hover{background:rgba(255,255,255,.02)}
+
+/* resultado */
+.duo-ini{display:grid;grid-template-columns:1fr 1fr;gap:var(--e2)}
+.duo-ini>div{background:var(--s2);border-radius:var(--r);padding:var(--e2) var(--e3);display:flex;flex-wrap:wrap;
+  align-items:center;gap:4px 6px}
+.duo-ini small{flex-basis:100%;font-size:var(--f-xs);color:var(--mu)}
+.res-rodape{display:flex;align-items:center;justify-content:space-between;gap:var(--e2);font-size:var(--f-xs)}
+[data-painel] .btn--ghost{margin-top:var(--e2)}
+
+@media(min-width:1440px){.wrap{max-width:1120px}}
+/* no PC os cards se encaixam em 2 colunas sem buracos (alturas diferentes) */
+@media(min-width:1024px){
+  .grade-inicio{display:block;columns:2;column-gap:var(--e4)}
+  .grade-inicio>.card{break-inside:avoid;margin-bottom:var(--e4)}
+}
+.card [data-painel]{display:flex;flex-direction:column;gap:var(--e3)}
+.card [data-painel][hidden]{display:none}
+.card [data-painel] .linha-lanc{min-height:52px}
+.vazio__tit{color:var(--tx)}
