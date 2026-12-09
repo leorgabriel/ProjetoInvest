@@ -2,7 +2,7 @@ import {sb} from "./supabase-client.js";
 import {S} from "./estado.js";
 import {$, esc} from "./util.js";
 import {recarregarCadastros} from "./cadastros.js";
-import {montarMeses, abrir} from "./nav.js";
+import {montarMeses, abrir, mostrarUsuario} from "./nav.js";
 
 /* ---------------- login ---------------- */
 let lModo="entrar";
@@ -104,15 +104,15 @@ function telaConfirme(email){
 }
 $("#bSair").onclick=()=>sb.auth.signOut();
 
-sb.auth.onAuthStateChange((_e,sess)=>{ sess?entrar():sair(); });
-(async()=>{ const {data}=await sb.auth.getSession(); if(data.session) entrar(); })();
+sb.auth.onAuthStateChange((_e,sess)=>{ sess?entrar(sess):sair(); });
+(async()=>{ const {data}=await sb.auth.getSession(); if(data.session) entrar(data.session); })();
 
 async function sair(){ $("#app").classList.add("hide"); $("#nav").classList.add("hide");
   $("#fab").classList.add("hide"); $("#login").classList.remove("hide"); }
 
-async function entrar(){
+async function entrar(sess){
   $("#login").classList.add("hide"); $("#app").classList.remove("hide");
   $("#nav").classList.remove("hide"); $("#fab").classList.remove("hide");
   await recarregarCadastros();
-  montarMeses(); abrir(S.tela);
+  mostrarUsuario(sess?.user); montarMeses(); abrir(S.tela);
 }

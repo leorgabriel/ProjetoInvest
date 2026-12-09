@@ -14,7 +14,7 @@
   --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:24px; --e6:32px;
   /* tipografia */
   --f-xs:.75rem; --f-sm:.875rem; --f-md:1rem; --f-lg:1.25rem; --f-xl:1.75rem; --f-xxl:2.25rem;
-  --nav:calc(68px + env(safe-area-inset-bottom));
+  --nav:calc(80px + env(safe-area-inset-bottom));  /* altura reservada para a pílula no celular */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);
@@ -61,7 +61,7 @@ textarea.inp{height:auto;padding:12px 14px}
 .btn.sm{height:42px;font-size:.88rem;border-radius:12px}
 
 /* ---------- Cabeçalho ---------- */
-header{position:sticky;top:0;z-index:30;background:rgba(10,10,12,.86);
+header{position:sticky;top:0;z-index:30;background:rgba(15,15,15,.86);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);
   padding-top:env(safe-area-inset-top)}
 .topo{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;
@@ -154,23 +154,6 @@ th:first-child,td:first-child{text-align:left}
 td{text-align:right;padding:10px 6px;border-top:1px solid var(--bd);white-space:nowrap}
 tr.at td{color:#b9a6ff;font-weight:650}
 
-/* ---------- Navegação ---------- */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;
-  grid-template-columns:1fr 1fr 86px 1fr 1fr;align-items:center;
-  background:rgba(19,20,25,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
-nav button{height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:3px;color:var(--mu);font-size:.68rem;font-weight:600}
-nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;
-  stroke-linecap:round;stroke-linejoin:round}
-nav button.on{color:var(--tx)}
-nav button.on svg{stroke:var(--ac)}
-.fab{position:fixed;left:50%;transform:translateX(-50%);
-  bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:41;
-  width:58px;height:58px;border-radius:20px;background:linear-gradient(145deg,#8B6BFF,#6D45FF);
-  color:#fff;font-size:28px;line-height:1;display:grid;place-items:center;
-  box-shadow:0 8px 24px #7c5cff55;transition:transform .14s}
-.fab:active{transform:translateX(-50%) scale(.93)}
 
 /* ---------- Bottom sheet ---------- */
 .bg{position:fixed;inset:0;z-index:60;background:#000a;backdrop-filter:blur(3px);
@@ -210,7 +193,6 @@ nav button.on svg{stroke:var(--ac)}
 .chip:active,.tg:active{filter:brightness(1.35)}
 .seg button:active{opacity:.65}
 .btn-icone:active{background:var(--s2)}
-nav button:active{opacity:.55}
 .btn-txt{color:var(--mu);font-size:.85rem;padding:12px;width:100%;border-radius:12px;
   transition:color .15s,background .15s}
 .btn-txt:active{color:var(--tx);background:var(--s1)}
@@ -431,3 +413,86 @@ button.cat:active{background:var(--s2)}
   .bg--sheet .grab{display:none}
 }
 @keyframes da-direita{from{transform:translateX(100%)}to{transform:none}}
+
+/* =========================================================
+   Casca unificada e responsiva (redesign, Fase 3)
+   <768px: topo fino + pílula flutuante | 768–1023: menu lateral só ícones | ≥1024: menu lateral completo
+   ========================================================= */
+@media(max-width:1023px){.so-pc{display:none!important}}
+
+/* ---------- Topo ---------- */
+.topo-app .topo{max-width:none;min-height:56px;padding:var(--e2) var(--e4);gap:var(--e3)}
+.topo__titulo{margin:0;font-size:var(--f-lg);font-weight:700;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topo__acoes{display:flex;align-items:center;gap:var(--e2);flex:0 0 auto}
+.topoMes{min-height:40px;padding:0 var(--e3) 0 var(--e4);border-radius:var(--r-pill);
+  background:var(--s1);border:1px solid var(--bd);font-size:var(--f-sm)}
+.topoMes:hover{background:var(--s2)}
+.topo__mais{display:none;width:40px;height:40px;border-radius:var(--r);background:var(--ac);color:#fff;
+  place-items:center}
+.topo__mais:hover{background:var(--ac-h)}
+.topo__mais svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+
+/* ---------- Menu lateral ---------- */
+.lateral{display:none}
+.lateral svg{width:20px;height:20px;flex:0 0 20px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+.lateral__marca{display:flex;align-items:center;gap:var(--e2);padding:var(--e2) var(--e2) var(--e5);font-weight:700}
+.lateral__logo{width:32px;height:32px;flex:0 0 32px;border-radius:var(--r-sm);display:grid;place-items:center;
+  background:linear-gradient(145deg,#7C5CFF,#A78BFA);font-size:16px}
+.lateral__menu{flex:1;display:flex;flex-direction:column;gap:var(--e5);overflow-y:auto}
+.lateral__grupo{display:flex;flex-direction:column;gap:2px}
+.lateral__rotulo{font-size:var(--f-xs);color:var(--mu);font-weight:500;padding:0 var(--e3) var(--e1)}
+.lateral__item{display:flex;align-items:center;gap:var(--e3);min-height:44px;width:100%;padding:0 var(--e3);
+  border-radius:var(--r);color:var(--tx2);font-size:var(--f-sm);font-weight:500;text-align:left}
+.lateral__item:hover{background:var(--s2);color:var(--tx)}
+.lateral__item.on{background:var(--ac-s);color:var(--ac)}
+.lateral__rodape{display:flex;flex-direction:column;gap:2px;padding-top:var(--e3);border-top:1px solid var(--bd)}
+.lateral__perfil{display:flex;align-items:center;gap:var(--e3);padding:var(--e2) var(--e3);min-width:0}
+.lateral__avatar{width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:var(--s2);color:var(--tx);
+  display:grid;place-items:center;font-size:var(--f-xs);font-weight:700}
+.lateral__perfil .lateral__txt{font-size:var(--f-sm);color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- "Mais" (gaveta do celular) ---------- */
+.menu-mais .item{min-height:52px}
+.menu-mais .item svg{width:20px;height:20px;flex:0 0 20px;stroke:var(--tx2);fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+.menu-mais .item.er,.menu-mais .item.er svg{color:var(--er);stroke:#FF5A5F}
+.menu-mais .item.er .nm{color:#FF5A5F}
+
+/* ---------- Celular ---------- */
+@media(max-width:767px){
+  .pilula-nav{right:calc(var(--e4) + 56px + var(--e3))}   /* deixa lugar para o botão redondo */
+  .pilula-nav button{flex:1;width:auto}
+  #toast{bottom:calc(var(--nav) + 8px)}
+}
+
+/* ---------- Tablet e PC ---------- */
+@media(min-width:768px){
+  :root{--nav:0px}
+  .pilula-nav,.fab-redondo{display:none!important}
+  .topo__mais{display:grid}
+  .lateral{display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;z-index:35;
+    width:72px;padding:var(--e4) var(--e3);background:var(--bg);border-right:1px solid var(--bd)}
+  .lateral .lateral__txt,.lateral__rotulo{display:none}
+  .lateral__marca{justify-content:center;padding:var(--e2) 0 var(--e5)}
+  .lateral__item{justify-content:center;padding:0}
+  .lateral__perfil{justify-content:center;padding:var(--e2) 0}
+  .principal{margin-left:72px}
+  .topo-app .topo{padding:var(--e3) var(--e5)}
+  .wrap{max-width:720px}
+}
+@media(min-width:1024px){
+  .lateral{width:220px}
+  .lateral .lateral__txt{display:inline}
+  .lateral__rotulo{display:block}
+  .lateral__marca{justify-content:flex-start;padding:var(--e2) var(--e2) var(--e5)}
+  .lateral__item{justify-content:flex-start;padding:0 var(--e3)}
+  .lateral__perfil{justify-content:flex-start;padding:var(--e2) var(--e3)}
+  .principal{margin-left:220px}
+  .wrap{max-width:960px;padding:0 var(--e5)}
+  .topo-app{background:rgba(15,15,15,.86)}
+}
+
+/* alvos de toque mínimos */
+.topoMes,.lateral__item,.pilula-nav button{min-height:44px}

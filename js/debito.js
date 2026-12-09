@@ -27,7 +27,7 @@ const mesCurto=c=>MESES[+c.slice(5,7)-1].slice(0,3).toLowerCase()+"/"+c.slice(2,
 const v0=x=>Number(x)||0;
 
 export async function telaDebito(){
-  const c=comp(), alvo=$("#t-mes"), caixa=S.regime==="caixa";
+  const c=comp(), alvo=$("#t-inicio"), caixa=S.regime==="caixa";
   const temConta=(S.cad?.todasContas||[]).some(x=>ehDebito(x.especie));
   const pluggy=await carregarPluggyDebito(c);
 

@@ -22,7 +22,7 @@ function subsecao(id,labelHTML,totalHTML,corpoHTML){
 
 /* ---------------- tela: mês ---------------- */
 export async function telaMes(){
-  const c=comp(), alvo=$("#t-mes");
+  const c=comp(), alvo=$("#t-inicio");
   if(!preparados.has(c) && c>=mesCorrente()){
     preparados.add(c);
     try{ await sb.rpc("preparar_mes",{p_competencia:c}); }catch(e){}

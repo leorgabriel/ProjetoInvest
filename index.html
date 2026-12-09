@@ -50,30 +50,43 @@
 </div>
 
 <div id="app" class="hide">
-  <header>
-    <div class="topo">
-      <button type="button" id="tMes" class="topoMes">Mês</button>
-      <button id="bSair" class="chip" style="padding:6px 11px">Sair</button>
+  <!-- menu lateral: ≥1024px completo, 768–1023px só ícones, <768px oculto. Itens montados por js/nav.js -->
+  <aside class="lateral" aria-label="Menu">
+    <div class="lateral__marca"><span class="lateral__logo" aria-hidden="true">&#128176;</span><span class="lateral__txt">ProjetoInvest</span></div>
+    <nav class="lateral__menu" id="menuLateral"></nav>
+    <div class="lateral__rodape">
+      <button type="button" class="lateral__item" data-t="cadastros" title="Ajustes"></button>
+      <button type="button" class="lateral__item" id="bSair" title="Sair"></button>
+      <div class="lateral__perfil" id="perfil"><span class="lateral__avatar" id="perfilIni">?</span><span class="lateral__txt" id="perfilNome"></span></div>
     </div>
-  </header>
+  </aside>
 
-  <main class="wrap">
-    <section class="tela on" id="t-mes"><div class="carregando">Carregando…</div></section>
-    <section class="tela" id="t-ano"><div class="carregando">Carregando…</div></section>
-    <section class="tela" id="t-guardado"><div class="carregando">Carregando…</div></section>
-    <section class="tela" id="t-of"><div class="carregando">Carregando…</div></section>
-    <section class="tela" id="t-cadastros"><div class="carregando">Carregando…</div></section>
-  </main>
+  <div class="principal">
+    <header class="topo-app">
+      <div class="topo">
+        <h1 class="topo__titulo" id="tTitulo">Início</h1>
+        <div class="topo__acoes">
+          <button type="button" id="tMes" class="topoMes">Mês</button>
+          <button type="button" class="topo__mais" id="fabTopo" aria-label="Novo lançamento"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="tela on" id="t-inicio"><div class="carregando">Carregando…</div></section>
+      <section class="tela" id="t-lancamentos"></section>
+      <section class="tela" id="t-ano"><div class="carregando">Carregando…</div></section>
+      <section class="tela" id="t-guardado"><div class="carregando">Carregando…</div></section>
+      <section class="tela" id="t-of"><div class="carregando">Carregando…</div></section>
+      <section class="tela" id="t-cadastros"><div class="carregando">Carregando…</div></section>
+      <section class="tela" id="t-analises"></section>
+    </main>
+  </div>
 </div>
 
-<button class="fab hide" id="fab">+</button>
-<nav class="hide" id="nav">
-  <button data-t="mes" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>Mês</button>
-  <button data-t="ano"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Ano</button>
-  <span></span>
-  <button data-t="guardado"><svg viewBox="0 0 24 24"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10l2.5-5h13L21 10M12 14v3"/></svg>Investimentos</button>
-  <button data-t="cadastros"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>Ajustes</button>
-</nav>
+<!-- celular: pílula flutuante + botão redondo -->
+<nav class="pilula-nav hide" id="nav" aria-label="Navegação"></nav>
+<button class="fab-redondo hide" id="fab" aria-label="Novo lançamento"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div id="toast"></div>
 
