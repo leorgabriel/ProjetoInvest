@@ -627,3 +627,88 @@ button.linha-lanc:hover{background:rgba(255,255,255,.02)}
 .swipe .linha-lanc__menu{position:relative;align-self:stretch;height:auto;width:40px;flex:0 0 40px;margin:0;
   border-radius:0;background:var(--s1)}
 @media(hover:hover){.swipe .acoes{display:none}}
+
+/* =========================================================
+   Telas restantes (redesign, Fase 6): Ano, Investimentos, Open Finance, Ajustes, Login
+   Restilo dos componentes antigos para os tokens novos, sem mudar a marcação das telas.
+   ========================================================= */
+#t-ano,#t-guardado,#t-of,#t-cadastros{padding-top:var(--e4)}
+
+/* títulos de seção: frase normal, como no Visor */
+h2,.h2{font-size:var(--f-md);letter-spacing:0;text-transform:none;color:var(--tx);font-weight:600;margin:var(--e5) 0 var(--e3)}
+.titulo-secao{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);margin:var(--e5) 0 var(--e3)}
+.titulo-secao h2{margin:0}
+
+/* cartão de destaque antigo (.hero) com cara de .card */
+.hero{margin-top:0;background:var(--s1);border:1px solid var(--bd);border-radius:var(--r-lg);padding:var(--e4)}
+.hero .lbl{color:var(--tx2);font-size:var(--f-sm);font-weight:600}
+.hero .val{font-size:var(--f-xl);font-weight:700}
+@media(min-width:1024px){.hero .val{font-size:var(--f-xxl)}}
+.hero .duo div{background:var(--s2);border-radius:var(--r)}
+
+/* listas, indicadores, cartõezinhos, tabelas */
+.lista{border-radius:var(--r-lg)}
+.item{min-height:52px}
+.kpis{gap:var(--e2)}
+.kpi{border-radius:var(--r);padding:var(--e3)}
+.kpi small{color:var(--tx2);font-size:var(--f-xs)}
+.kpi b{font-size:var(--f-lg);font-weight:700}
+.kpis.proj .kpi b{font-size:var(--f-md)}
+@media(min-width:768px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.pcard{border-radius:var(--r)}
+.tag.pend{background:var(--wr-s);color:var(--wr)} .tag.quit{background:var(--ok-s);color:var(--ok)}
+.bdg{border-radius:var(--r-xs);background:var(--ac-s);color:#C4B5FD}
+th{color:var(--mu);font-weight:500;font-size:var(--f-xs)}
+td{border-top-color:var(--bd)}
+tr.at td{color:#C4B5FD}
+.grafCap{font-size:var(--f-xs);color:var(--tx2)}
+
+/* avisos antigos (.alerta) no padrão .aviso */
+.alerta{background:var(--wr-s);border:1px solid rgba(255,158,61,.3);border-radius:var(--r);color:var(--tx);
+  font-size:var(--f-sm);padding:var(--e3) var(--e4);margin-bottom:var(--e3)}
+.alerta.er{background:var(--er-s);border-color:rgba(231,0,11,.35);color:var(--tx)}
+
+/* campos e botões */
+.inp{border-radius:var(--r);height:48px}
+.inp:focus{border-color:var(--ac);background:var(--s1);box-shadow:0 0 0 3px var(--ac-s)}
+.btn{height:48px;border-radius:var(--r);font-weight:600}
+.btn:not(.sec):not(.per):not(.btn--ghost):hover{background:var(--ac-h)}
+.btn.sec{background:var(--s2);border-color:var(--bd)}
+.btn.sec:hover{background:#333}
+.btn.per{border-color:rgba(231,0,11,.45);color:#FF5A5F}
+.btn.per:hover{background:var(--er-s)}
+.btn.sm{height:40px;border-radius:var(--r)}
+.chip{background:var(--s1);border-color:var(--bd);color:var(--tx2);font-weight:500}
+.chip:hover{background:var(--s2)}
+.chip.on{background:var(--ac-s);border-color:var(--ac);color:var(--tx)}
+.seg{background:var(--bg);border:1px solid var(--bd)}
+.seg button{min-height:28px}
+.seg button.on{background:var(--s2);color:var(--tx)}
+.sw input:checked{background:var(--ac);border-color:var(--ac)}
+.btn-icone:hover{background:var(--s2)}
+#toast{border-radius:var(--r)}
+#toast.e{background:#2A1214;border-color:rgba(231,0,11,.45);color:#FFC9CB}
+#toast.s{background:#10251A;border-color:rgba(52,199,123,.4);color:#C6F3DA}
+
+/* Ano */
+.ano-fluxo{margin-bottom:var(--e2)}
+.graf-card{margin-top:var(--e3);gap:var(--e2)}
+
+/* Investimentos */
+.grade-inv{align-items:start}
+.inv-item{width:100%;text-align:left;align-items:flex-start;padding:var(--e3) var(--e4)}
+.inv-item .cat-ico{--c:inherit;margin-top:2px}
+.inv-item__corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.inv-item .barra{margin-top:2px}
+
+/* Login centralizado em card */
+#login{max-width:none;align-items:center;padding:var(--e5) var(--e4);
+  background:radial-gradient(600px 400px at 50% 15%,rgba(124,92,255,.12),transparent 70%),var(--bg)}
+.login-card{width:100%;max-width:400px;display:flex;flex-direction:column;gap:var(--e3)}
+@media(min-width:480px){.login-card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r-lg);
+  padding:var(--e6) var(--e5);box-shadow:0 20px 60px #0008}}
+#login .logo{width:48px;height:48px;border-radius:var(--r);font-size:22px;margin-bottom:var(--e1)}
+#login h1{font-size:var(--f-xl);font-weight:700;letter-spacing:-.01em}
+#login .lseg{margin:var(--e1) 0 var(--e2)}
+#login .btn{margin-top:var(--e2)}
+@media(min-width:480px){.login-card .inp{background:var(--bg);border-color:rgba(255,255,255,.1)}}

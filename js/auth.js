@@ -90,12 +90,12 @@ $("#lEsqueci").onclick=e=>{
 
 function telaConfirme(email){
   $("#login").innerHTML=
-    '<div class="logo">&#9993;&#65039;</div><h1>Confirme seu e-mail</h1>'+
+    '<div class="login-card"><div class="logo">&#9993;&#65039;</div><h1>Confirme seu e-mail</h1>'+
     '<p class="mu">Enviamos um link para <b style="color:var(--tx)">'+esc(email)+'</b>. '+
     'Abra o link para ativar a conta e volte aqui para entrar.</p>'+
     '<button class="btn sec" id="lReenviar">Reenviar e-mail</button>'+
     '<button type="button" class="btn-txt" id="lVoltar">Voltar para o acesso</button>'+
-    '<div id="lMsg" class="lmsg"></div>';
+    '<div id="lMsg" class="lmsg"></div></div>';
   $("#lReenviar").onclick=ev=>comCarga(ev.currentTarget,"Enviando…",async()=>{
     const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo:voltaAqui()}});
     lMsg(error?traduz(error):"E-mail reenviado. Verifique também a caixa de spam.",error?"e":"s");

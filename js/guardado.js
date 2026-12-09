@@ -1,6 +1,12 @@
 import {sb} from "./supabase-client.js";
 import {MESES} from "./estado.js";
 import {$, esc, brl, hojeISO, num, toast, erro, sheet, fechar} from "./util.js";
+import {grafico, limparGraficos, brlCurto, COR} from "./painel/graficos.js";
+import {vazio} from "./ui.js";
+
+/* cores da composição por tipo (ordem de TIPOS) */
+const COR_TIPO={reserva:"#7C5CFF",caixinha:"#A78BFA",renda_fixa:"#34C77B",fii:"#FF9E3D",
+  renda_variavel:"#4EA8FF",cripto:"#F5C542",previdencia:"#E879F9",outro:"#808080"};
 
 const TIPOS=[["reserva","Reserva"],["caixinha","Caixinha (% do CDI)"],["renda_fixa","Renda fixa"],
   ["fii","FII"],["renda_variavel","Renda variável"],["cripto","Cripto"],["previdencia","Previdência"],["outro","Outro"]];
@@ -38,17 +44,28 @@ export async function telaGuardado(){
   const tot=ativos.reduce((s,i)=>s+ +i.saldo,0);
   /* o gráfico considera só as aplicações ativas, para fechar com o total acima */
   const idsAtivos=new Set(ativos.map(i=>i.id));
-  const grafico=mv.error
-    ?'<div class="er" style="font-size:.78rem;margin-top:12px">Não foi possível carregar o histórico: '+esc(mv.error.message)+'</div>'
-    :graficoEvolucao(evolucao((mv.data||[]).filter(m=>idsAtivos.has(m.investimento_id))));
+  limparGraficos();
+  const pontos=mv.error?[]:evolucao((mv.data||[]).filter(m=>idsAtivos.has(m.investimento_id)));
+  const porTipo={}; ativos.forEach(i=>porTipo[i.tipo]=(porTipo[i.tipo]||0)+ +i.saldo);
+  const comp=Object.entries(porTipo).filter(([,v])=>v>0.004).sort((a,b)=>b[1]-a[1]);
 
-  let h='<div class="hero" style="margin-top:16px"><div class="lbl"><span>Total investido</span></div>'+
-    '<div class="val">'+brl(tot)+'</div>'+
-    '<div class="mu" style="font-size:.78rem">Separado do saldo do mês — não entra nas contas.</div>'+
-    grafico+'</div>';
-  h+="<h2>Aplicações</h2>";
-  h+=ativos.length?ativos.map(cardAplicacao).join(""):'<div class="lista"><div class="vazio">Nenhuma aplicação ainda.</div></div>';
-  h+='<div style="height:12px"></div><button class="btn sec" id="gNova">Nova aplicação</button>';
+  let h='<div class="grade grade-inv">'+
+    '<section class="card card--destaque"><div class="card__topo"><h3 class="card__titulo">Patrimônio investido</h3></div>'+
+    '<div class="valor-linha"><span class="valor-g">'+brl(tot)+'</span><span class="legenda">em '+ativos.length+
+      (ativos.length===1?" aplicação":" aplicações")+'</span></div>'+
+    (mv.error?'<p class="er nota">Não foi possível carregar o histórico: '+esc(mv.error.message)+'</p>'
+      :pontos.length>1?'<div id="invEvol" style="height:180px"></div>':'<p class="mu nota">Sem histórico de movimentos ainda.</p>')+
+    '<div class="card__rodape">Separado do saldo do mês — não entra nas contas.</div></section>'+
+    '<section class="card"><div class="card__topo"><h3 class="card__titulo">Composição</h3></div>'+
+    (comp.length?'<div class="rosca-wrap"><div id="invRosca" style="height:170px"></div>'+
+      '<div class="rosca-centro"><small>Tipos</small><b>'+comp.length+'</b></div></div>'+
+      '<div class="ranking">'+comp.map(([t,v])=>'<div class="rank"><span class="cat-ico" style="--c:'+COR_TIPO[t]+'">'+
+        esc((NOME_TIPO[t]||t)[0])+'</span><span class="rank__nome">'+esc(NOME_TIPO[t]||t)+'</span>'+
+        '<span class="rank__pct">'+Math.round(v/tot*100)+'%</span><span class="rank__v">'+brl(v)+'</span></div>').join("")+'</div>'
+      :vazio("&#127974;","Nenhuma aplicação ativa","Cadastre uma aplicação para ver a composição."))+
+    '</section></div>';
+  h+='<div class="titulo-secao"><h2>Aplicações</h2><button type="button" class="btn sm btn--primario btn--auto" id="gNova">+ Nova aplicação</button></div>';
+  h+=ativos.length?'<div class="lista">'+ativos.map(cardAplicacao).join("")+'</div>':'<div class="lista"><div class="vazio">Nenhuma aplicação ainda.</div></div>';
 
   if(inativos.length){
     h+='<h2>Desativadas</h2><div class="lista">'+inativos.map(i=>
@@ -63,13 +80,18 @@ export async function telaGuardado(){
     sheetAplicacao(todos.find(i=>i.id===b.dataset.inv)));
   $("#gNova").onclick=sheetNovaAplicacao;
 
-  const cap=$("#guardGrafCap"), pts=[...$("#t-guardado").querySelectorAll(".linhaG .pt")];
-  const marcar=c=>{
-    pts.forEach(o=>o.classList.toggle("sel",o===c));
-    if(cap) cap.textContent=c.dataset.rot+": "+brl(+c.dataset.v)+" investidos.";
-  };
-  pts.forEach(c=>c.onclick=()=>marcar(c));
-  if(pts.length) marcar(pts[pts.length-1]);
+  if(pontos.length>1) grafico($("#invEvol"),{
+    grid:{left:8,right:8,top:10,bottom:4,containLabel:true},
+    tooltip:{trigger:"axis",valueFormatter:v=>brl(v)},
+    xAxis:{type:"category",data:pontos.map(p=>p.rot),boundaryGap:false,axisLine:{lineStyle:{color:COR.bd}},
+      axisTick:{show:false},axisLabel:{color:COR.mu,fontSize:10}},
+    yAxis:{type:"value",axisLabel:{color:COR.mu,fontSize:10,formatter:brlCurto},splitLine:{lineStyle:{color:COR.bd}}},
+    series:[{name:"Investido",type:"line",data:pontos.map(p=>+p.saldo.toFixed(2)),symbolSize:5,smooth:.2,
+      lineStyle:{width:2.5,color:COR.entradas},itemStyle:{color:COR.entradas},areaStyle:{color:"rgba(124,92,255,.15)"}}]});
+  if(comp.length) grafico($("#invRosca"),{
+    tooltip:{trigger:"item",valueFormatter:v=>brl(v)},
+    series:[{type:"pie",radius:["68%","90%"],padAngle:2,itemStyle:{borderRadius:4},label:{show:false},
+      data:comp.map(([t,v])=>({name:NOME_TIPO[t]||t,value:+v.toFixed(2),itemStyle:{color:COR_TIPO[t]}}))}]});
 }
 
 /* saldo acumulado dos movimentos, sempre partindo de zero.
@@ -91,36 +113,11 @@ export function evolucao(movs){
   return pontos.map(x=>({...x,rot:diario?x.k.slice(8,10)+"/"+x.k.slice(5,7)+"/"+x.k.slice(2,4):mesLabel(x.k)}));
 }
 
-function graficoEvolucao(pontos){
-  if(pontos.length<1)
-    return '<div class="mu" style="font-size:.78rem;margin-top:12px">Sem histórico de movimentos ainda.</div>';
-  const W=300,H=96,pad=10;
-  const vals=pontos.map(p=>p.saldo);
-  const min=Math.min(0,...vals), max=Math.max(1,...vals);
-  const range=(max-min)||1, n=pontos.length;
-  const xs=pontos.map((_,idx)=>pad+idx*(W-2*pad)/(n-1));
-  const ys=pontos.map(p=>H-pad-((p.saldo-min)/range)*(H-2*pad));
-  const f=v=>v.toFixed(1);
-  const linha=xs.map((x,idx)=>f(x)+","+f(ys[idx])).join(" ");
-  const base=f(H-pad-((0-min)/range)*(H-2*pad));
-  const area=f(xs[0])+","+base+" "+linha+" "+f(xs[n-1])+","+base;
-  /* o SVG é esticado na largura; os pontos são traços de comprimento zero com ponta redonda
-     e espessura fixa em pixels, então continuam redondos em qualquer largura */
-  const pontosSvg=pontos.map((p,idx)=>{
-    const d='M'+f(xs[idx])+" "+f(ys[idx])+"h0";
-    return '<g class="pt" data-rot="'+p.rot+'" data-v="'+p.saldo+'">'+
-      '<path class="alvo" d="'+d+'"/><path class="aro" d="'+d+'"/><path class="miolo" d="'+d+'"/></g>';
-  }).join("");
-  return '<svg class="linhaG" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'+
-    '<polygon class="area" points="'+area+'"></polygon><polyline points="'+linha+'"></polyline>'+
-    pontosSvg+'</svg>'+
-    '<div class="grafCap" id="guardGrafCap">Toque num ponto para ver o valor.</div>';
-}
-
 function cardAplicacao(i){
   const pct=i.objetivo_valor?Math.min(100,Math.round(i.saldo/i.objetivo_valor*100)):null;
-  return '<button class="lista" data-inv="'+i.id+'" style="display:block;width:100%;text-align:left;'+
-    'padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px">'+
+  return '<button class="item inv-item" data-inv="'+i.id+'" style="--c:'+(COR_TIPO[i.tipo]||"#808080")+'">'+
+    '<span class="cat-ico cat-ico--g" aria-hidden="true">'+esc((NOME_TIPO[i.tipo]||i.tipo||"?")[0])+'</span>'+
+    '<div class="inv-item__corpo"><div style="display:flex;justify-content:space-between;gap:10px">'+
     "<div><div style=\"font-weight:600\">"+esc(i.nome)+"</div>"+
     '<div class="mu" style="font-size:.76rem">'+esc(i.instituicao||NOME_TIPO[i.tipo]||i.tipo)+
     (i.data_abertura?" · desde "+dataBR(i.data_abertura):"")+
@@ -129,7 +126,7 @@ function cardAplicacao(i){
     '<div style="text-align:right"><div style="font-weight:700">'+brl(i.saldo)+"</div>"+
     (pct!==null?'<div class="mu" style="font-size:.72rem">'+pct+"% de "+brl(i.objetivo_valor)+"</div>":"")+
     "</div></div>"+(pct!==null?'<div class="barra"><i style="width:'+Math.max(2,pct)+'%"></i></div>':"")+
-    "</button>";
+    "</div></button>";
 }
 
 /* ---------------- ações da aplicação ---------------- */

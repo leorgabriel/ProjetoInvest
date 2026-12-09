@@ -1,6 +1,9 @@
 import {sb} from "./supabase-client.js";
 import {MESES, S} from "./estado.js";
 import {$, esc, brl, mesCorrente} from "./util.js";
+import {grafico, limparGraficos, brlCurto, COR} from "./painel/graficos.js";
+
+let ultimaProj=null;   // linhas da última projeção, para o gráfico desenhado depois do HTML
 
 /* ---------------- projeção de saldo (3, 6 e 12 meses) ----------------
    Por mês futuro: entradas recorrentes − comprometido (parcelas + fixos já lançados)
@@ -29,7 +32,7 @@ export async function projecaoSaldo(){
 async function projecaoHTML(cps){
   const p=await calcProjecao(cps);
   if(!p) return "";
-  const {linhas,renda,variavel}=p;
+  const {linhas,renda,variavel}=p; ultimaProj=linhas;
   const k=n=>{const v=linhas[n-1].acc;
     return '<div class="kpi"><small>Em '+n+' meses · '+MESES[+linhas[n-1].c.slice(5,7)-1].slice(0,3)+'</small>'+
       '<b class="'+(v<0?"er":"ok")+'">'+brl(v)+'</b></div>';};
@@ -38,6 +41,8 @@ async function projecaoHTML(cps){
     (S.liquido?'Só a sua parte (sem rateios, como empréstimos para terceiros). ':'')+'Sobra acumulada a partir de hoje: entradas recorrentes ('+brl(renda)+'/mês) menos parcelas e fixos já '+
     'lançados e a média de gastos à vista dos últimos meses ('+brl(variavel)+'/mês).</div>'+
     '<div class="kpis proj" style="margin-top:0">'+k(3)+k(6)+k(12)+'</div>'+
+    '<div class="card graf-card"><div id="projGraf" style="height:200px"></div>'+
+    '<p class="mu nota">Barras: sobra de cada mês (escala própria). Linha: saldo acumulado projetado.</p></div>'+
     '<details class="lista" style="margin-top:10px"><summary style="padding:13px 14px;cursor:pointer;list-style:none">'+
     'Mês a mês <span class="mu">▸</span></summary><div style="padding:4px 14px 10px"><table>'+
     '<tr><th>Mês</th><th>Comprometido</th><th>Sobra</th><th>Acumulado</th></tr>'+
@@ -80,15 +85,12 @@ export async function telaAno(){
   const ms=(r.data||[]).map(norm);
   const tot=ms.reduce((a,m)=>({e:a.e+m.e,g:a.g+m.g,s:a.s+m.s}),{e:0,g:0,s:0});
 
-  const maxGasto=Math.max(1,...ms.map(m=>m.g));
-  let h='<div class="hero" style="margin-top:16px"><div class="lbl"><span>Gastos por mês em '+S.ano+(S.liquido?' · só a sua parte':' · bruto')+'</span></div>'+
-    '<div class="graf" id="anoGraf">'+ms.map(m=>{
-      const i=+m.competencia.slice(5,7)-1;
-      const alt=Math.max(3,Math.round(m.g/maxGasto*120));
-      return '<button type="button" class="col'+(i===S.mes?" at":"")+'" data-i="'+i+'" data-v="'+m.g+'">'+
-        '<span class="barraM" style="height:'+alt+'px"></span><span class="lbl">'+MESES[i].slice(0,3)+'</span></button>';
-    }).join("")+'</div>'+
-    '<div class="grafCap" id="anoGrafCap">Toque em um mês para ver o valor.</div></div>';
+  limparGraficos(); ultimaProj=null;
+  let h='<section class="card card--destaque ano-fluxo"><div class="card__topo"><h3 class="card__titulo">Fluxo de caixa em '+S.ano+
+    (S.liquido?' · só a sua parte':' · bruto')+'</h3></div>'+
+    '<div class="valor-linha"><span class="valor-g'+(tot.s<0?" er":"")+'">'+brl(tot.s)+'</span><span class="legenda">de saldo no ano</span></div>'+
+    (ms.length?'<div id="anoGraf" style="height:220px"></div>':'<p class="mu nota">Sem dados neste ano.</p>')+
+    '<div class="grafCap" id="anoGrafCap">Toque em um mês para ver os valores.</div></section>';
 
   const comGasto=ms.filter(m=>m.g>0);
   if(comGasto.length){
@@ -148,9 +150,30 @@ export async function telaAno(){
   h+='<div style="height:30px"></div>';
   $("#t-ano").innerHTML=h;
 
-  const graf=$("#anoGraf"), cap=$("#anoGrafCap");
-  if(graf) graf.querySelectorAll(".col").forEach(b=>b.onclick=()=>{
-    graf.querySelectorAll(".col").forEach(o=>o.classList.toggle("sel",o===b));
-    cap.textContent=MESES[+b.dataset.i]+": "+brl(+b.dataset.v)+" em gastos.";
-  });
+  /* fluxo de caixa: barras entradas × gastos, linha do saldo acumulado no ano */
+  const cap=$("#anoGrafCap"), rot=ms.map(m=>MESES[+m.competencia.slice(5,7)-1].slice(0,3));
+  let acc=0; const acum=ms.map(m=>+(acc+=m.s).toFixed(2));
+  const eixoY={type:"value",axisLabel:{color:COR.mu,fontSize:10,formatter:brlCurto},splitLine:{lineStyle:{color:COR.bd}}};
+  if(ms.length) grafico($("#anoGraf"),{
+    grid:{left:8,right:8,top:30,bottom:4,containLabel:true},
+    legend:{top:0,left:0,itemWidth:10,itemHeight:10,textStyle:{color:COR.mu,fontSize:11}},
+    tooltip:{trigger:"axis",valueFormatter:v=>brl(v)},
+    xAxis:{type:"category",data:rot,axisLine:{lineStyle:{color:COR.bd}},axisTick:{show:false},axisLabel:{color:COR.mu,fontSize:10}},
+    yAxis:eixoY,
+    series:[
+      {name:"Entradas",type:"bar",data:ms.map(m=>+m.e.toFixed(2)),itemStyle:{color:COR.entradas,borderRadius:[4,4,0,0]},barGap:"10%",barMaxWidth:14},
+      {name:"Gastos",type:"bar",data:ms.map(m=>+m.g.toFixed(2)),itemStyle:{color:COR.gastos,borderRadius:[4,4,0,0]},barMaxWidth:14},
+      {name:"Saldo acumulado",type:"line",data:acum,symbolSize:5,lineStyle:{width:2,color:COR.saldo},itemStyle:{color:COR.saldo}}]
+  },p=>{const m=ms[p.dataIndex]; if(!m||!cap) return;
+    cap.textContent=MESES[+m.competencia.slice(5,7)-1]+": entradas "+brl(m.e)+", gastos "+brl(m.g)+", saldo "+brl(m.s)+".";});
+  if(ultimaProj) grafico($("#projGraf"),{
+    grid:{left:8,right:8,top:10,bottom:4,containLabel:true},
+    tooltip:{trigger:"axis",valueFormatter:v=>brl(v)},
+    xAxis:{type:"category",data:ultimaProj.map(l=>MESES[+l.c.slice(5,7)-1].slice(0,3)+"/"+l.c.slice(2,4)),axisLine:{lineStyle:{color:COR.bd}},axisTick:{show:false},axisLabel:{color:COR.mu,fontSize:10}},
+    yAxis:[eixoY,{type:"value",show:false,splitLine:{show:false}}],   // barras numa escala própria
+    series:[
+      {name:"Sobra do mês",type:"bar",yAxisIndex:1,barMaxWidth:16,data:ultimaProj.map(l=>({value:+l.liq.toFixed(2),
+        itemStyle:{color:l.liq<0?COR.negativo:"rgba(124,92,255,.55)",borderRadius:3}}))},
+      {name:"Saldo projetado",type:"line",data:ultimaProj.map(l=>+l.acc.toFixed(2)),symbolSize:5,
+        lineStyle:{width:2,color:COR.saldo},itemStyle:{color:COR.saldo}}]});
 }
