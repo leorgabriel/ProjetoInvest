@@ -21,12 +21,14 @@ export function toast(m,t){const e=$("#toast");clearTimeout(tT);e.textContent=m;
   tT=setTimeout(()=>e.className="",t==="e"?7000:3500);}
 export function erro(e){toast(e?.message||String(e),"e");}
 
-/* ---------------- sheet ---------------- */
+/* ---------------- sheet ----------------
+   gaveta inferior no celular; painel lateral direito a partir de 1024px (classe bg--sheet no CSS) */
 let sheetEl=null;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetEl)fechar();});
 export function sheet(titulo,html,onMount){
   fechar();
-  const bg=document.createElement("div"); bg.className="bg";
-  bg.innerHTML='<div class="sheet"><div class="grab"></div><h3>'+esc(titulo)+'</h3><div class="corpo"></div></div>';
+  const bg=document.createElement("div"); bg.className="bg bg--sheet";
+  bg.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="'+esc(titulo)+'"><div class="grab"></div><h3>'+esc(titulo)+'</h3><div class="corpo"></div></div>';
   bg.querySelector(".corpo").innerHTML=html;
   bg.addEventListener("click",e=>{if(e.target===bg)fechar();});
   document.body.appendChild(bg); sheetEl=bg;

@@ -306,3 +306,128 @@ button.cat:active{background:var(--s2)}
 .hero .barlbl{display:flex;justify-content:space-between;font-size:.72rem;color:var(--mu);margin:6px 0 14px}
 .lnk{display:inline;color:#b9a6ff;font-weight:600;font-size:inherit;padding:0;text-decoration:underline}
 .seg.sinal button{flex:1;padding:10px 0;font-size:.86rem}
+
+/* =========================================================
+   Componentes compartilhados (redesign, Fase 2)
+   ========================================================= */
+
+/* ---------- Card ---------- */
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r-lg);
+  padding:var(--e4);display:flex;flex-direction:column;gap:var(--e3);min-width:0}
+.card__topo{display:flex;align-items:center;justify-content:space-between;gap:var(--e2)}
+.card__titulo{margin:0;font-size:var(--f-sm);font-weight:600;color:var(--tx2)}
+.card__rodape{margin:0 calc(-1 * var(--e4)) calc(-1 * var(--e4));padding:var(--e3) var(--e4);
+  border-top:1px solid var(--bd);font-size:var(--f-sm);color:var(--tx2)}
+.card--destaque{border-color:rgba(124,92,255,.45);
+  background:linear-gradient(180deg,rgba(124,92,255,.10),transparent 60%),var(--s1)}
+.card--destaque .card__rodape{background:var(--ac-s);border-top-color:rgba(124,92,255,.3);color:var(--tx)}
+.grade{display:grid;gap:var(--e3);grid-template-columns:1fr}
+@media(min-width:1024px){.grade{grid-template-columns:repeat(2,1fr);gap:var(--e4)}}
+@media(min-width:1440px){.grade--3{grid-template-columns:repeat(3,1fr)}}
+
+/* ---------- Valor grande + legenda ---------- */
+.valor-g{font-size:var(--f-xl);font-weight:700;line-height:1.15;letter-spacing:-.01em}
+@media(min-width:1024px){.valor-g{font-size:var(--f-xxl)}}
+.legenda{font-size:var(--f-sm);color:var(--tx2);font-weight:400}
+.valor-linha{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--e2)}
+
+/* ---------- Selo de variação ---------- */
+.selo{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:var(--r-xs);
+  font-size:var(--f-xs);font-weight:600;background:var(--s2);color:var(--tx2);white-space:nowrap}
+.selo svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.selo--ok{background:var(--ok-s);color:var(--ok)}
+.selo--er{background:var(--er-s);color:#FF5A5F}
+.selo--wr{background:var(--wr-s);color:var(--wr)}
+
+/* ---------- Abas em pílula ---------- */
+.abas{display:flex;gap:var(--e1);padding:3px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:var(--r-pill);overflow-x:auto;scrollbar-width:none;max-width:100%}
+.abas::-webkit-scrollbar{display:none}
+.abas button{flex:0 0 auto;min-height:32px;padding:0 var(--e3);border-radius:var(--r-pill);
+  font-size:var(--f-sm);font-weight:500;color:var(--tx2);white-space:nowrap}
+.abas button:hover{color:var(--tx)}
+.abas button.on,.abas button[aria-selected="true"]{background:var(--s2);color:var(--tx)}
+.abas--cheia button{flex:1}
+
+/* ---------- Categoria: ícone e etiqueta ---------- */
+.cat-ico{--c:var(--ac);width:24px;height:24px;flex:0 0 24px;border-radius:var(--r-xs);
+  display:grid;place-items:center;font-size:13px;line-height:1;
+  background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.cat-ico--g{width:36px;height:36px;flex-basis:36px;border-radius:var(--r-sm);font-size:17px}
+.cat-tag{--c:var(--ac);display:inline-flex;align-items:center;gap:4px;max-width:100%;
+  padding:2px 8px;border-radius:var(--r-pill);font-size:var(--f-xs);font-weight:500;
+  background:color-mix(in srgb,var(--c) 15%,transparent);color:color-mix(in srgb,var(--c) 70%,#fff);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- Linha de lançamento ---------- */
+.linha-lanc{display:flex;align-items:center;gap:var(--e3);min-height:56px;padding:var(--e2) 0;
+  border-bottom:1px solid var(--bd)}
+.linha-lanc:last-child{border-bottom:none}
+.linha-lanc__txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.linha-lanc__tit{font-size:var(--f-md);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linha-lanc__sub{font-size:var(--f-xs);color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linha-lanc__valor{font-weight:600;white-space:nowrap;text-align:right}
+.linha-lanc__menu{width:32px;height:32px;flex:0 0 32px;border-radius:var(--r-sm);color:var(--mu);
+  display:grid;place-items:center;font-size:18px;line-height:1}
+.linha-lanc__menu:hover{background:var(--s2);color:var(--tx)}
+@media(max-width:767px){.linha-lanc .cat-tag{display:none}}
+@media(hover:none){.linha-lanc__menu{display:none}}
+
+/* ---------- Grupo por dia ---------- */
+.grupo-dia{margin-top:var(--e4)}
+.grupo-dia__topo{display:flex;justify-content:space-between;align-items:baseline;gap:var(--e2);
+  padding:0 0 var(--e2);font-size:var(--f-sm);font-weight:600;color:var(--tx2)}
+.grupo-dia__topo .mu{font-weight:500}
+
+/* ---------- Estado vazio ---------- */
+.vazio{display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--e2);
+  padding:var(--e6) var(--e4)}
+.vazio__ico{width:48px;height:48px;border-radius:var(--r);background:var(--s2);color:var(--tx2);
+  display:grid;place-items:center;font-size:22px;margin-bottom:var(--e1)}
+.vazio__tit{margin:0;font-size:var(--f-md);font-weight:600}
+.vazio__txt{margin:0;font-size:var(--f-sm);color:var(--tx2);max-width:320px}
+.vazio .btn{width:auto;margin-top:var(--e2)}
+
+/* ---------- Skeleton de carregamento ---------- */
+.skel{display:block;min-height:14px;border-radius:var(--r-sm);
+  background:linear-gradient(90deg,var(--s2) 0%,#333 50%,var(--s2) 100%);background-size:200% 100%;
+  animation:skel 1.2s ease-in-out infinite;color:transparent!important}
+.skel--valor{height:36px;width:55%}
+.skel--linha{height:14px;width:100%}
+.skel--bloco{height:140px;width:100%}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+
+/* ---------- Botões (variações; .btn base fica acima) ---------- */
+.btn--primario{background:var(--ac);color:#fff;border:none}
+.btn--primario:hover{background:var(--ac-h)}
+.btn--ghost{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.btn--ghost:hover{background:var(--s2)}
+.btn--auto{width:auto;padding:0 var(--e4)}
+
+/* ---------- Navegação: pílula flutuante + botão redondo (usados na Fase 3) ---------- */
+.pilula-nav{position:fixed;left:var(--e4);bottom:calc(var(--e3) + env(safe-area-inset-bottom));z-index:40;
+  display:flex;gap:var(--e1);padding:6px;background:var(--s1);border:1px solid rgba(255,255,255,.08);
+  border-radius:var(--r-pill);box-shadow:0 10px 30px #000a}
+.pilula-nav button{width:52px;height:44px;border-radius:var(--r-pill);display:grid;place-items:center;color:var(--mu)}
+.pilula-nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+.pilula-nav button.on{background:var(--ac-s);color:var(--ac)}
+.fab-redondo{position:fixed;right:var(--e4);bottom:calc(var(--e3) + env(safe-area-inset-bottom));z-index:40;
+  width:56px;height:56px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;
+  box-shadow:0 10px 30px rgba(124,92,255,.4)}
+.fab-redondo:hover{background:var(--ac-h)}
+.fab-redondo svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+
+/* ---------- Foco visível ---------- */
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+/* ---------- Sheet: painel lateral direito no PC ---------- */
+@media(min-width:1024px){
+  .bg.bg--sheet{justify-content:flex-end;align-items:stretch}
+  .bg--sheet .sheet{width:420px;max-width:420px;max-height:none;height:100dvh;
+    border-radius:0;border:none;border-left:1px solid var(--bd);padding:var(--e5);
+    animation:da-direita .24s cubic-bezier(.2,.9,.3,1)}
+  .bg--sheet .grab{display:none}
+}
+@keyframes da-direita{from{transform:translateX(100%)}to{transform:none}}
