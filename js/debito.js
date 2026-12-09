@@ -66,7 +66,8 @@ export async function telaDebito(){
     if(tp.length) partes.push(tp.length+(tp.length===1?" movimentação":" movimentações")+" do extrato bancário (Pluggy)");
     if(manuais.length) partes.push(manuais.length+(manuais.length===1?" lançamento manual":" lançamentos manuais"));
     const origem=partes.length?partes.join(" + "):"Nenhuma movimentação";
-    h+='<div class="hero"><div class="lbl"><span>Débito de '+MESES[S.mes]+'</span>'+seg+'</div>'+
+    // com a integração Pluggy disponível, o card dela vira o resumo (título "Débito de <mês>" e o seletor)
+    if(!pluggy.disponivel) h+='<div class="hero"><div class="lbl"><span>Débito de '+MESES[S.mes]+'</span>'+seg+'</div>'+
       '<div class="val '+(res<0?"er":res>0?"ok":"")+'">'+(res>0?"+":"")+brl(res)+'</div><div class="duo">'+
       '<div><small>Entradas</small><b class="ok">+'+brl(ent)+'</b></div>'+
       '<div><small>Saídas</small><b class="er">'+brl(sai)+'</b></div></div>'+
@@ -144,7 +145,8 @@ export async function telaDebito(){
 
   const pdb=alvo.querySelector("#pluggyDebitoBox");
   if(pdb){
-    pdb.innerHTML=await blocoPluggyDebito(pluggy,(S.cad?.todasContas||[]).filter(x=>x.especie==="debito"));
+    pdb.innerHTML=await blocoPluggyDebito(pluggy,(S.cad?.todasContas||[]).filter(x=>x.especie==="debito"),
+      caixa?{}:{titulo:"Débito de "+MESES[S.mes],acao:seg});
     ligarPluggyDebito(pdb,(S.cad?.todasContas||[]),()=>telaDebito());
   }
 

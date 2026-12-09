@@ -107,7 +107,8 @@ export async function saldoPluggyAjustado(dados,caixaInicio,mes){
   return saldo-manual;
 }
 
-export async function blocoPluggyDebito(dados,contasInternas){
+/* o.titulo e o.acao (HTML) substituem o cabeçalho padrão: em Débito > Competência este card faz as vezes do resumo do mês */
+export async function blocoPluggyDebito(dados,contasInternas,o={}){
   if(!dados?.disponivel) return "";
   const mapas=dados.mapas||[];
   const contas=contasInternas||[];
@@ -128,7 +129,7 @@ export async function blocoPluggyDebito(dados,contasInternas){
     (t.status?" · "+esc(t.status):"")+'</span></span>'+(t.valor==null?'<b class="vl">—</b>':
     '<b class="vl '+(+t.valor>0?"ok":+t.valor<0?"er":"")+'">'+(+t.valor>0?"+":"")+brl(t.valor)+'</b>')+'</div>'
   ).join("")+'</div>':'<div class="vazio">Nenhuma transação Pluggy neste mês.</div>';
-  return '<div class="hero"><div class="lbl"><span>Contas bancárias Pluggy</span><span>'+mapas.length+' vinculada(s)</span></div>'+ 
+  return '<div class="hero"><div class="lbl"><span>'+esc(o.titulo||"Contas bancárias Pluggy")+'</span>'+(o.acao||'<span>'+mapas.length+' vinculada(s)</span>')+'</div>'+ 
     '<div class="val">'+(mapas.length?brl(total):"—")+'</div>'+cards+
     '<div class="mu" style="font-size:.76rem;line-height:1.5;margin-top:12px">'+
     'O saldo da carteira deste mês substitui o efeito dos lançamentos manuais das contas vinculadas. '+
