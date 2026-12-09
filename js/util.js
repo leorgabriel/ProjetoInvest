@@ -2,7 +2,8 @@ import {S} from "./estado.js";
 
 export const $=s=>document.querySelector(s);
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
-export const brl=n=>(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+export const ocultos=()=>localStorage.getItem("ocultarValores")==="1";
+export const brl=n=>ocultos()?"R$ ••••":(Number(n)||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 export const comp=()=>S.ano+"-"+String(S.mes+1).padStart(2,"0")+"-01";
 export const mesCorrente=()=>{const d=new Date();
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";};

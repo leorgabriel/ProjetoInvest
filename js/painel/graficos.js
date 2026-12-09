@@ -17,6 +17,7 @@ const BASE={
 
 /* valor curto para eixos: R$ 1,2 mil / R$ 3 mi */
 export function brlCurto(v){
+  if(localStorage.getItem("ocultarValores")==="1") return "R$ ••••";
   const a=Math.abs(v), s=v<0?"-":"";
   if(a>=1e6) return s+"R$ "+(a/1e6).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mi";
   if(a>=1e3) return s+"R$ "+(a/1e3).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil";

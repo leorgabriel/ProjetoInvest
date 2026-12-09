@@ -431,6 +431,9 @@ button.cat:active{background:var(--s2)}
 .topo__mais{display:none;width:40px;height:40px;border-radius:var(--r);background:var(--ac);color:#fff;
   place-items:center}
 .topo__mais:hover{background:var(--ac-h)}
+.topo__olho{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-pill);color:var(--tx2)}
+.topo__olho:hover{background:var(--s2);color:var(--tx)}
+.topo__olho svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .topo__mais svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
 
 /* ---------- Menu lateral ---------- */

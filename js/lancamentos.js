@@ -127,7 +127,7 @@ function linhaDoTempo(c,resumos){
   }
   return h+'</div>';
 }
-const brlCurto=v=>v>=1e3?"R$ "+(v/1e3).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":brl(v);
+const brlCurto=v=>localStorage.getItem("ocultarValores")==="1"?brl(v):v>=1e3?"R$ "+(v/1e3).toLocaleString("pt-BR",{maximumFractionDigits:1})+" mil":brl(v);
 
 function ligarTopo(){
   const t=$("#tempo");
