@@ -712,3 +712,4 @@ tr.at td{color:#C4B5FD}
 #login .lseg{margin:var(--e1) 0 var(--e2)}
 #login .btn{margin-top:var(--e2)}
 @media(min-width:480px){.login-card .inp{background:var(--bg);border-color:rgba(255,255,255,.1)}}
+.cat-ico--g{background:color-mix(in srgb,var(--c) 32%,transparent)}

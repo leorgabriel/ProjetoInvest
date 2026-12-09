@@ -107,7 +107,8 @@ export async function telaInicio(){
   const fixAbertos=(fx.data||[]).filter(x=>!x.pago && !comFatura.has(x.conta_id));
   const fixosDa=id=>(fx.data||[]).filter(x=>x.conta_id===id).map(x=>x.descricao);
   const subFatura=f=>{const n=fixosDa(f.conta_id).filter(d=>d.trim().toLowerCase()!==String(f.conta).trim().toLowerCase()); return n.length?"Fatura · inclui "+n.join(", "):"Fatura";};
-  const contas=[...fatAbertas.map(f=>({tipo:"fat",id:f.conta_id,nome:f.conta,sub:subFatura(f),v:+f.valor,cor:"#FF9E3D",pago:f.pago})),
+  const corConta=id=>(S.cad?.todasContas||[]).find(k=>k.id===id)?.cor_fundo||"#FF9E3D";   // cor cadastrada em Ajustes
+  const contas=[...fatAbertas.map(f=>({tipo:"fat",id:f.conta_id,nome:f.conta,sub:subFatura(f),v:+f.valor,cor:corConta(f.conta_id),pago:f.pago})),
                 ...fixAbertos.map(x=>({tipo:"fix",id:x.id,nome:x.descricao,sub:x.conta_nome||"Conta fixa",v:+x.valor,cor:x.categoria_cor||"#4EA8FF"}))]
                .sort((a,b)=>b.v-a.v);
   const totContas=contas.reduce((s,x)=>s+x.v,0);
