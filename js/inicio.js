@@ -101,8 +101,13 @@ export async function telaInicio(){
 
   /* ---------- 3. contas a pagar ---------- */
   const fatAbertas=(fa.data||[]).filter(f=>!f.pago && Math.abs(f.valor)>0.004);
-  const fixAbertos=(fx.data||[]).filter(x=>!x.pago);
-  const contas=[...fatAbertas.map(f=>({tipo:"fat",id:f.conta_id,nome:f.conta,sub:"Fatura",v:+f.valor,cor:"#FF9E3D",pago:f.pago})),
+  /* uma conta fixa lançada num cartão/forma com fatura já está somada nessa fatura:
+     não entra de novo na lista, só aparece citada embaixo da fatura */
+  const comFatura=new Set((fa.data||[]).filter(f=>Math.abs(f.valor)>0.004).map(f=>f.conta_id));
+  const fixAbertos=(fx.data||[]).filter(x=>!x.pago && !comFatura.has(x.conta_id));
+  const fixosDa=id=>(fx.data||[]).filter(x=>x.conta_id===id).map(x=>x.descricao);
+  const subFatura=f=>{const n=fixosDa(f.conta_id).filter(d=>d.trim().toLowerCase()!==String(f.conta).trim().toLowerCase()); return n.length?"Fatura · inclui "+n.join(", "):"Fatura";};
+  const contas=[...fatAbertas.map(f=>({tipo:"fat",id:f.conta_id,nome:f.conta,sub:subFatura(f),v:+f.valor,cor:"#FF9E3D",pago:f.pago})),
                 ...fixAbertos.map(x=>({tipo:"fix",id:x.id,nome:x.descricao,sub:x.conta_nome||"Conta fixa",v:+x.valor,cor:x.categoria_cor||"#4EA8FF"}))]
                .sort((a,b)=>b.v-a.v);
   const totContas=contas.reduce((s,x)=>s+x.v,0);
