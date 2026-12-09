@@ -573,3 +573,57 @@ button.linha-lanc:hover{background:rgba(255,255,255,.02)}
 .card [data-painel][hidden]{display:none}
 .card [data-painel] .linha-lanc{min-height:52px}
 .vazio__tit{color:var(--tx)}
+
+/* =========================================================
+   Tela Lançamentos (redesign, Fase 5)
+   ========================================================= */
+#t-lancamentos{padding-top:var(--e3)}
+/* linha do tempo de meses */
+.tempo{display:flex;gap:var(--e2);overflow-x:auto;scrollbar-width:none;padding:var(--e1) 0 var(--e3);
+  scroll-behavior:smooth;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
+.tempo::-webkit-scrollbar{display:none}
+.tempo__mes{flex:0 0 auto;min-width:84px;min-height:52px;padding:var(--e2) var(--e3);border-radius:var(--r);
+  background:var(--s1);border:1px solid var(--bd);display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.tempo__mes:hover{background:var(--s2)}
+.tempo__mes.fut{border:1px dashed rgba(255,255,255,.18);background:transparent}
+.tempo__mes.on{border:1px solid var(--ac);background:var(--ac-s)}
+.tempo__rot{font-size:var(--f-sm);font-weight:600}
+.tempo__v{font-size:var(--f-xs);font-weight:600}
+.tempo__v.er{color:#FF5A5F}
+#lancTopo .seg.visao{margin:var(--e1) 0 var(--e3)}
+.seg.visao button{flex:1;padding:8px 0;font-size:.8rem}
+
+/* busca, resumo, faturas, abas */
+.lanc-busca{display:flex;gap:var(--e2);margin-bottom:var(--e2)}
+.lanc-busca .inp{height:44px;border-radius:var(--r)}
+.lanc-busca .tg{border-radius:var(--r)}
+.lanc-resumo{display:flex;flex-wrap:wrap;gap:var(--e1) var(--e4);padding:var(--e2) var(--e3);margin-bottom:var(--e3);
+  border-radius:var(--r);background:var(--s1);border:1px solid var(--bd);font-size:var(--f-xs);color:var(--tx2)}
+.lanc-resumo b{color:var(--tx);font-weight:600}
+.lanc-resumo b.ok{color:var(--ok)} .lanc-resumo b.er{color:#FF5A5F}
+.lanc-fats{margin-bottom:var(--e3)}
+.lanc-fats .pcard{border-radius:var(--r)}
+.lanc-abas{margin-bottom:var(--e1)}
+.lanc-abas .abas{display:inline-flex}
+#t-lancamentos .aviso{margin-top:0}
+
+/* linha de lançamento no estilo novo (mesma estrutura do swipe) */
+.lista .item{min-height:56px}
+.item .cat-ico{align-self:center}
+.item .cat-tag{flex:0 1 auto;max-width:150px}
+@media(max-width:767px){.item .cat-tag{display:none}}
+.swipe{display:flex;align-items:center;background:var(--s1)}
+.swipe .item{flex:1;min-width:0}
+@media(hover:none){.swipe .linha-lanc__menu{display:none}}
+.item-ent{border-top:1px solid var(--bd)}
+.lista>.item-ent:first-child{border-top:none}
+
+/* menu ⋮ */
+.menu-pop{position:fixed;z-index:70;min-width:150px;padding:var(--e1);background:var(--s2);border:1px solid rgba(255,255,255,.1);
+  border-radius:var(--r);box-shadow:0 12px 32px #000a;display:flex;flex-direction:column}
+.menu-pop button{min-height:40px;padding:0 var(--e3);border-radius:var(--r-sm);text-align:left;font-size:var(--f-sm)}
+.menu-pop button:hover,.menu-pop button:focus-visible{background:rgba(255,255,255,.06)}
+.menu-pop .er{color:#FF5A5F}
+.swipe .linha-lanc__menu{position:relative;align-self:stretch;height:auto;width:40px;flex:0 0 40px;margin:0;
+  border-radius:0;background:var(--s1)}
+@media(hover:hover){.swipe .acoes{display:none}}

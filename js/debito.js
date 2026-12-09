@@ -1,11 +1,11 @@
 import {sb} from "./supabase-client.js";
 import {MESES, S} from "./estado.js";
 import {$, esc, brl, comp, mesCorrente, hojeISO, num, toast, erro, sheet, fechar} from "./util.js";
-import {telaMes, linha, ligarSwipe, sheetItem, confirmarExclusao, formHTML, formEventos} from "./mes.js";
-import {abrir} from "./nav.js";
+import {linha, ligarSwipe, sheetItem, confirmarExclusao, formHTML, formEventos} from "./mes.js";
+import {abrir, carregar} from "./nav.js";
 import {carregarPluggyDebito, saldoPluggyAjustado, blocoPluggyDebito, ligarPluggyDebito} from "./pluggy-debito.js";
 
-/* Débito e caixa: sub-visão da tela Mês. Nada aqui altera Mês, Ano, projeção ou orçamento. */
+/* Débito e caixa: sub-visão da tela Lançamentos. Nada aqui altera Mês, Ano, projeção ou orçamento. */
 
 const SEM_FATURA=["debito","dinheiro"];
 const ehDebito=especie=>SEM_FATURA.includes(especie);
@@ -14,20 +14,20 @@ export const contaEhDebito=id=>!!id && ehDebito((S.cad?.todasContas||[]).find(c=
 /* seletor Mês | Débito e caixa, fora dos cards */
 export function segVisao(){
   const d=S.visaoMes==="debito";
-  return '<div class="seg visao"><button data-vm="mes"'+(d?"":' class="on"')+'>Mês</button>'+
+  return '<div class="seg visao"><button data-vm="mes"'+(d?"":' class="on"')+'>Cartão e contas</button>'+
     '<button data-vm="debito"'+(d?' class="on"':"")+'>Débito e caixa</button></div>';
 }
 export function ligarVisao(raiz){
   raiz.querySelectorAll("[data-vm]").forEach(b=>b.onclick=()=>{
     if(S.visaoMes===b.dataset.vm) return;
-    S.visaoMes=b.dataset.vm; window.scrollTo({top:0}); telaMes();});
+    S.visaoMes=b.dataset.vm; window.scrollTo({top:0}); carregar();});
 }
 
 const mesCurto=c=>MESES[+c.slice(5,7)-1].slice(0,3).toLowerCase()+"/"+c.slice(2,4);
 const v0=x=>Number(x)||0;
 
 export async function telaDebito(){
-  const c=comp(), alvo=$("#t-lancamentos"), caixa=S.regime==="caixa";
+  const c=comp(), alvo=$("#lancCorpo")||$("#t-lancamentos"), caixa=S.regime==="caixa";
   const temConta=(S.cad?.todasContas||[]).some(x=>ehDebito(x.especie));
   const pluggy=await carregarPluggyDebito(c);
 
@@ -48,7 +48,7 @@ export async function telaDebito(){
 
   const seg='<div class="seg"><button data-rg="comp"'+(caixa?"":' class="on"')+'>Competência</button>'+
     '<button data-rg="caixa"'+(caixa?' class="on"':"")+'>Caixa</button></div>';
-  let h=segVisao();
+  let h="";   // o seletor Cartão | Débito e caixa fica no topo da tela Lançamentos
 
   if(!caixa){
     // Linked accounts: the bank statement (Pluggy) replaces manual entries, so they are not counted twice.

@@ -1,201 +1,15 @@
 import {sb} from "./supabase-client.js";
-import {MESES, S, preparados} from "./estado.js";
+import {MESES, S} from "./estado.js";
 import {$, esc, brl, comp, mesCorrente, hojeISO, num, toast, erro, sheet, fechar} from "./util.js";
 import {carregar} from "./nav.js";
-import {segVisao, ligarVisao, telaDebito, contaEhDebito} from "./debito.js";
+import {contaEhDebito} from "./debito.js";
 
-/* ---------------- seções recolhíveis ---------------- */
-const secaoAberta=id=>S.secoes[id]!==false;
-function secao(id,tituloHTML,corpoHTML){
-  return '<details class="secao" data-sec="'+id+'"'+(secaoAberta(id)?" open":"")+'>'+
-    '<summary class="h2">'+tituloHTML+
-    '<svg class="caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'+
-    corpoHTML+'</details>';
-}
-function subsecao(id,labelHTML,totalHTML,corpoHTML){
-  return '<details class="subsecao" data-sec="'+id+'"'+(secaoAberta(id)?" open":"")+'>'+
-    '<summary class="grupo"><span>'+labelHTML+'</span>'+
-    '<span style="display:flex;align-items:center;gap:5px">'+totalHTML+
-    '<svg class="car" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></summary>'+
-    corpoHTML+'</details>';
-}
-
-/* ---------------- tela: mês ---------------- */
-export async function telaMes(){
-  const c=comp(), alvo=$("#t-lancamentos");
-  if(!preparados.has(c) && c>=mesCorrente()){
-    preparados.add(c);
-    try{ await sb.rpc("preparar_mes",{p_competencia:c}); }catch(e){}
-  }
-  if(S.visaoMes==="debito") return telaDebito();
-  const limpo=!S.busca && !S.noAno;
-  // débito e dinheiro ficam só na sub-aba Débito e caixa
-  let q=sb.from("v_lancamento").select("*").or("conta_especie.is.null,conta_especie.not.in.(debito,dinheiro)")
-       .order("data_compra",{ascending:false,nullsFirst:false}).order("criado_em",{ascending:false});
-  if(S.noAno) q=q.gte("competencia",S.ano+"-01-01").lte("competencia",S.ano+"-12-01");
-  else q=q.eq("competencia",c);
-  if(S.busca) q=q.ilike("descricao","%"+S.busca+"%");
-
-  const [r,l,ar,gc,fa,en,pe]=await Promise.all([
-    sb.from("v_resumo_mes").select("*").eq("competencia",c).maybeSingle(),
-    q.limit(300),
-    sb.from("v_a_receber").select("*").eq("competencia",c).order("pessoa"),
-    sb.from("v_gastos_categoria").select("*").eq("competencia",c).order("valor_bruto",{ascending:false}),
-    sb.from("v_gastos_conta").select("*").eq("competencia",c).order("valor",{ascending:false}),
-    sb.from("entrada").select("*").eq("competencia",c).order("descricao"),
-    sb.from("v_lancamento").select("*").or("categoria_id.is.null,conta_id.is.null").limit(30)
-  ]);
-  if(l.error) return erro(l.error);
-  const R=r.data||{gastos_bruto:0,gastos_liquido:0,entradas_total:0,entradas_fixas:0,saldo:0,a_receber:0};
-  if(pe.data) pe.data=pe.data.filter(x=>!["debito","dinheiro"].includes(x.conta_especie));
-  const lanc=l.data||[], gasto=S.liquido?R.gastos_liquido:R.gastos_bruto;
-  const entrada=S.liquido?R.entradas_fixas:R.entradas_total;
-
-  let proj=null;
-  if(limpo && c===mesCorrente()){
-    const d=new Date(), dia=d.getDate(), dias=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
-    const av=lanc.filter(x=>x.origem==="avista").reduce((s,x)=>s+ +(S.liquido?x.valor_liquido:x.valor),0);
-    if(dia<dias && av>0) proj=+gasto+(av/dia)*(dias-dia);
-  }
-
-  // "quanto ainda cabe": os gastos já incluem fixos e parcelas gerados por preparar_mes;
-  // no líquido, rateios (ex.: empréstimo feito para outra pessoa) ficam fora dos dois lados
-  const sobra=entrada-gasto;
-  const pct=entrada>0?Math.min(100,gasto/entrada*100):(gasto>0?100:0);
-  const corBar=pct>=100?"var(--er)":pct>=85?"var(--wr)":"var(--ok)";
-  let porDia="";
-  if(limpo && c===mesCorrente() && sobra>0){
-    const d=new Date(), rest=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
-    porDia='<div class="pordia">'+brl(sobra/rest)+' por dia nos próximos '+rest+(rest>1?' dias':' dia')+'</div>';
-  }
-  let h=segVisao()+'<div class="hero"><div class="lbl"><span>'+(sobra<0?'Passou do limite de ':'Ainda cabe em ')+
-    MESES[S.mes]+'</span>'+
-    '<div class="seg"><button data-lq="0"'+(S.liquido?"":' class="on"')+'>Bruto</button>'+
-    '<button data-lq="1"'+(S.liquido?' class="on"':"")+'>Líquido</button></div></div>'+
-    '<div class="val '+(sobra<0?"er":"")+'">'+brl(Math.abs(sobra))+'</div>'+porDia+
-    '<div class="barra"><i style="width:'+pct.toFixed(1)+'%;background:'+corBar+'"></i></div>'+
-    '<div class="barlbl"><span>'+(entrada>0?Math.round(gasto/entrada*100)+'% das entradas':'sem entradas')+'</span>'+
-    '<span>'+brl(gasto)+' / '+brl(entrada)+'</span></div><div class="duo">'+
-    '<div><small>Entradas</small><b class="ok">'+brl(entrada)+'</b></div>'+
-    '<div><small>Gastos</small><b>'+brl(gasto)+'</b></div></div>'+
-    (proj!==null?'<div class="mu" style="font-size:.78rem;margin-top:11px">No ritmo de hoje, o mês '+
-      'deve fechar em <b style="color:var(--tx)">'+brl(proj)+'</b> de gastos.</div>':'')+'</div>';
-
-  const estouro=(gc.data||[]).filter(x=>+x.valor_esperado>0 && +x.valor_bruto>+x.valor_esperado);
-  const avisos=[];
-  if(sobra<0) avisos.push(["er","&#9888;&#65039;","Saldo negativo",
-    "As saídas superaram as entradas em "+brl(Math.abs(sobra))+"."]);
-  estouro.forEach(x=>avisos.push(["","&#128201;","Orçamento estourado em "+x.categoria,
-    brl(x.valor_bruto)+" de "+brl(x.valor_esperado)+", "+Math.round(x.valor_bruto/x.valor_esperado*100)+"% do limite."]));
-  if((pe.data||[]).length) avisos.push(["","&#9999;&#65039;",(pe.data.length)+" lançamentos incompletos",
-    "Sem categoria ou sem forma de pagamento. Veja em Pendências, no fim da tela."]);
-  h+=avisos.map(a=>'<div class="alerta '+a[0]+'"><span class="ic">'+a[1]+'</span>'+
-    '<span><b>'+esc(a[2])+'</b>'+esc(a[3])+'</span></div>').join("");
-
-  const fs=(fa.data||[]).filter(x=>Math.abs(x.valor)>0.004);
-  if(fs.length){
-    const tf=fs.reduce((s,x)=>s+ +x.valor,0);
-    h+=secao("faturas","Faturas · "+brl(tf),
-      '<div class="lista">'+fs.map(f=>
-      '<button class="item" data-fat="'+f.conta_id+'" data-nome="'+esc(f.conta)+'" data-v="'+f.valor+
-      '" data-pg="'+(f.pago?1:0)+'"><span class="dot" style="background:'+(f.pago?"var(--ok)":"var(--wr)")+
-      '"></span><span class="ct"><span class="nm">'+esc(f.conta)+'</span><span class="mt">'+
-      (f.pago?"paga":"em aberto")+'</span></span><span class="vl">'+brl(f.valor)+
-      '</span></button>').join("")+'</div>');
-  }
-
-  {
-    const ens=en.data||[], te=ens.reduce((s,x)=>s+ +x.valor,0);
-    h+=secao("entradas","Entradas"+(te?' · '+brl(te):''),
-      '<div class="lista">'+ens.map(e=>
-      '<button class="item" data-ent="'+e.id+'">'+
-      '<span class="dot" style="background:'+(e.recebido?"var(--ok)":"var(--mu)")+'"></span>'+
-      '<span class="ct"><span class="nm">'+esc(e.descricao)+'</span><span class="mt">'+
-      (e.recebido?"recebida":"a receber")+(e.recorrente?" · repete todo mês":"")+
-      '</span></span><span class="vl ok">'+brl(e.valor)+'</span></button>').join("")+
-      '<button class="item" id="novaEnt"><span class="dot" style="background:var(--ac)"></span>'+
-      '<span class="ct"><span class="nm" style="color:#b9a6ff">+ nova entrada</span></span></button></div>');
-  }
-
-  if(ar.data?.length){
-    h+=secao("areceber","A receber",
-      '<div class="rolo">'+ar.data.map(p=>{
-      const pend=Number(p.pendente)||0;
-      return '<button class="pcard" data-pes="'+p.pessoa_id+'" data-nome="'+esc(p.pessoa)+'">'+
-        '<small>'+esc(p.pessoa)+'</small><b>'+brl(p.total)+'</b>'+
-        '<span class="tag '+(pend>0?"pend":"quit")+'">'+(pend>0?brl(pend)+" pendente":"recebido")+
-        '</span></button>';}).join("")+'</div>');
-  }
-
-  h+='<h2>Lançamentos</h2><div class="busca">'+
-     '<input class="inp" id="qBusca" placeholder="Buscar descrição…" value="'+esc(S.busca)+'">'+
-     '<button class="tg'+(S.noAno?" on":"")+'" id="qAno">Ano</button></div>';
-  if(!lanc.length) h+='<div class="lista"><div class="vazio">Nada por aqui ainda.</div></div>';
-  else [["avista","À vista"],["parcelado","Parcelados"],["fixo","Contas fixas"]].forEach(([k,rot])=>{
-    const g=lanc.filter(x=>x.origem===k);
-    if(!g.length) return;
-    const s=g.reduce((a,x)=>a+Number(S.liquido?x.valor_liquido:x.valor),0);
-    h+=subsecao("lanc-"+k,rot+' <i>'+g.length+'</i>','<b>'+brl(s)+'</b>',
-      '<div class="lista">'+g.map(x=>linha(x)).join("")+'</div>');
-  });
-
-  if(gc.data?.length){
-    const mx=Math.max(...gc.data.map(x=>Math.abs(x.valor_bruto)))||1;
-    h+=secao("categoria","Por categoria",
-      '<div class="mu" style="font-size:.76rem;margin:-4px 0 8px">'+
-       'Toque numa categoria para definir o limite do mês.</div><div class="lista">'+gc.data.map(x=>{
-      const orc=Number(x.valor_esperado)||0, pct=orc?Math.round(x.valor_bruto/orc*100):null;
-      const cls=pct===null?"":pct>100?"er":pct>80?"wr":"ok";
-      const larg=orc?Math.min(100,Math.max(2,pct)):Math.max(2,Math.round(Math.abs(x.valor_bruto)/mx*100));
-      return '<button class="cat" data-orc="'+x.categoria_id+'" data-nome="'+esc(x.categoria)+
-        '" data-lim="'+orc+'"><div class="l"><span>'+esc(x.categoria)+'</span>'+
-        '<span class="mu">'+brl(x.valor_bruto)+(orc?' <small>de '+brl(orc)+'</small>':'')+'</span></div>'+
-        '<div class="barra"><i class="'+cls+'" style="width:'+larg+'%'+
-        (orc?'':';background:'+(x.cor_fundo||"var(--ac)"))+'"></i></div></button>';
-    }).join("")+'</div>');
-  }
-
-  if((pe.data||[]).length){
-    h+=secao("pendencias","Pendências · "+pe.data.length,
-      '<div class="lista">'+pe.data.map(x=>
-      '<button class="item" data-corr="'+x.id+'"><span class="dot" style="background:var(--wr)"></span>'+
-      '<span class="ct"><span class="nm">'+esc(x.descricao)+'</span><span class="mt">'+
-      esc([MESES[+x.competencia.slice(5,7)-1].slice(0,3)+"/"+x.competencia.slice(2,4),
-           x.categoria_nome?null:"sem categoria", x.conta_nome?null:"sem forma de pagamento"]
-          .filter(Boolean).join(" · "))+'</span></span><span class="vl">'+brl(x.valor)+
-      '</span></button>').join("")+'</div>');
-  }
-  h+='<div style="height:30px"></div>';
-  alvo.innerHTML=h;
-  alvo.querySelectorAll("details[data-sec]").forEach(d=>
-    d.addEventListener("toggle",()=>{ S.secoes[d.dataset.sec]=d.open; }));
-
-  const acha=id=>lanc.find(x=>x.id===id)||(pe.data||[]).find(x=>x.id===id);
-  ligarVisao(alvo);
-  alvo.querySelectorAll("[data-lq]").forEach(b=>b.onclick=()=>{S.liquido=b.dataset.lq==="1";
-    try{localStorage.setItem("liquido",S.liquido?"1":"0");}catch{}telaMes();});
-  alvo.querySelectorAll(".pcard").forEach(b=>b.onclick=()=>sheetReceber(b.dataset.pes,b.dataset.nome));
-  alvo.querySelectorAll("[data-fat]").forEach(b=>b.onclick=()=>
-    sheetFatura(b.dataset.fat,b.dataset.nome,+b.dataset.v,b.dataset.pg==="1"));
-  alvo.querySelectorAll("[data-orc]").forEach(b=>b.onclick=()=>
-    sheetOrcamento(b.dataset.orc,b.dataset.nome,+b.dataset.lim));
-  alvo.querySelectorAll("[data-ent]").forEach(b=>b.onclick=()=>
-    sheetEntrada((en.data||[]).find(z=>z.id===b.dataset.ent)));
-  alvo.querySelectorAll("[data-corr]").forEach(b=>b.onclick=()=>sheetItem(acha(b.dataset.corr)));
-  alvo.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>sheetItem(acha(b.dataset.id)));
-  const bNova=alvo.querySelector("#novaEnt");
-  if(bNova) bNova.onclick=()=>sheetEntrada(null);
-  ligarSwipe(alvo,id=>formEventos(sheet("Editar",formHTML(acha(id))),acha(id)),
-                  id=>confirmarExclusao(acha(id)));
-  const qb=$("#qBusca");
-  let t; qb.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{S.busca=qb.value.trim();telaMes();},350);};
-  $("#qAno").onclick=()=>{S.noAno=!S.noAno;telaMes();};
-  if(S.busca){qb.focus();qb.setSelectionRange(qb.value.length,qb.value.length);}
-}
-
-export function linha(x,deb){
-  const meta=[x.data_compra?x.data_compra.slice(8,10)+"/"+x.data_compra.slice(5,7):"",
+/* linha de lançamento: ícone da categoria · descrição/sub · etiqueta · valor · ⋮ (só com mouse).
+   A estrutura .swipe > .acoes + .item é a que ligarSwipe espera. o.semData: a data já está no grupo do dia */
+export function linha(x,deb,o={}){
+  const meta=[o.semData||!x.data_compra?"":x.data_compra.slice(8,10)+"/"+x.data_compra.slice(5,7),
               x.conta_nome].filter(Boolean).join(" · ");
+  const cor=esc(x.categoria_cor||"#808080"), cat=x.categoria_nome||"";
   const bd=x.parcela_num?'<span class="bdg">'+x.parcela_num+(x.parcelas_total?"/"+x.parcelas_total:"")+"</span>":
            (x.origem==="fixo"?'<span class="bdg">'+(x.pago?"pago":"fixo")+"</span>":"");
   const mes=S.noAno?'<span class="bdg">'+MESES[+x.competencia.slice(5,7)-1].slice(0,3)+"</span>":"";
@@ -205,14 +19,16 @@ export function linha(x,deb){
   return '<div class="swipe'+(terc?" terc":"")+'" data-sw="'+x.id+'"><div class="acoes">'+
     '<button type="button" class="ed">Editar</button>'+
     '<button type="button" class="ex">Excluir</button></div>'+
-    '<button class="item" data-id="'+x.id+'"><span class="dot" style="background:'+
-    (x.categoria_cor||"#555")+'"></span><span class="ct"><span class="nm">'+esc(x.descricao)+bd+mes+
+    '<button class="item" data-id="'+x.id+'"><span class="cat-ico cat-ico--g" style="--c:'+cor+'" aria-hidden="true">'+
+    esc((cat||x.descricao||"?").trim()[0]?.toUpperCase()||"?")+'</span><span class="ct"><span class="nm">'+esc(x.descricao)+bd+mes+
     (terc?'<span class="bdg terc">de terceiro</span>':'')+
     '</span><span class="mt">'+esc(meta||"sem tipo")+'</span></span>'+
+    (cat?'<span class="cat-tag" style="--c:'+cor+'">'+esc(cat)+'</span>':'')+
     (deb===true // débito: entrada +verde, saída vermelha (=== evita o índice do .map)
       ?'<span class="vl '+(x.valor<0?"ok":"er")+'">'+(x.valor<0?"+":"")+brl(Math.abs(x.valor))+'</span>'
       :parcial?'<span class="vl">'+brl(x.valor_liquido)+'<small class="bruto">'+brl(x.valor)+'</small></span>'
-      :'<span class="vl'+(x.valor<0?" ok":"")+'">'+brl(x.valor)+'</span>')+'</button></div>';
+      :'<span class="vl'+(x.valor<0?" ok":"")+'">'+brl(x.valor)+'</span>')+'</button>'+
+    '<button type="button" class="linha-lanc__menu" data-menu="'+x.id+'" aria-label="Ações de '+esc(x.descricao)+'">&#8942;</button></div>';
 }
 
 /* deslizar para editar ou excluir */
@@ -246,7 +62,23 @@ export function ligarSwipe(raiz,onEd,onEx){
     e.stopPropagation(); fecha(); onEd(b.closest(".swipe").dataset.sw);});
   raiz.querySelectorAll(".swipe .ex").forEach(b=>b.onclick=e=>{
     e.stopPropagation(); fecha(); onEx(b.closest(".swipe").dataset.sw);});
+  /* ⋮ (com mouse): menu Editar / Excluir */
+  raiz.querySelectorAll("[data-menu]").forEach(b=>b.onclick=e=>{
+    e.stopPropagation(); fecharMenu();
+    const id=b.dataset.menu, r=b.getBoundingClientRect(), m=document.createElement("div");
+    m.className="menu-pop"; m.setAttribute("role","menu");
+    m.innerHTML='<button type="button" role="menuitem" data-a="ed">Editar</button>'+
+                '<button type="button" role="menuitem" data-a="ex" class="er">Excluir</button>';
+    m.style.top=Math.min(r.bottom+4,innerHeight-100)+"px"; m.style.right=Math.max(8,innerWidth-r.right)+"px";
+    m.querySelector('[data-a="ed"]').onclick=()=>{fecharMenu();onEd(id);};
+    m.querySelector('[data-a="ex"]').onclick=()=>{fecharMenu();onEx(id);};
+    document.body.appendChild(m); m.querySelector("button").focus();
+    setTimeout(()=>document.addEventListener("click",fecharMenu,{once:true}));
+  });
 }
+function fecharMenu(){ document.querySelectorAll(".menu-pop").forEach(m=>m.remove()); }
+document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharMenu();});
+window.addEventListener("scroll",fecharMenu,{passive:true});
 
 /* exclusão sempre pede confirmação */
 export function confirmarExclusao(x){

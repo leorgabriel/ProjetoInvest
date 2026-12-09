@@ -1,6 +1,7 @@
 import {MESES, S} from "./estado.js";
 import {$, esc, sheet, fechar} from "./util.js";
-import {telaMes, sheetNovoLancamento} from "./mes.js";
+import {sheetNovoLancamento} from "./mes.js";
+import {telaLancamentos} from "./lancamentos.js";
 import {telaInicio} from "./inicio.js";
 import {telaAno} from "./ano.js";
 import {telaGuardado} from "./guardado.js";
@@ -142,7 +143,7 @@ function telaAnalises(){
 
 export function carregar(){
   if(S.tela==="inicio") return telaInicio();
-  if(S.tela==="lancamentos") return telaMes();   // lista atual; ganha o visual novo na Fase 5
+  if(S.tela==="lancamentos") return telaLancamentos();
   if(S.tela==="ano") return telaAno();
   if(S.tela==="guardado") return telaGuardado();
   if(S.tela==="cadastros") return telaCadastros();
