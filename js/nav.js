@@ -7,7 +7,7 @@ import {telaAno} from "./ano.js";
 import {telaGuardado} from "./guardado.js";
 import {telaCadastros} from "./cadastros.js";
 import {telaOF} from "./openfinance.js";
-import {vazio} from "./ui.js";
+import {telaAnalises} from "./analises.js";
 
 const CARET='<svg class="caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
@@ -28,7 +28,6 @@ const NOMES={inicio:"Início",lancamentos:"Lançamentos",ano:"Ano",guardado:"Inv
 const TELAS=Object.keys(NOMES);
 const SEM_MES=new Set(["cadastros","of","analises"]);   // telas em que o seletor de mês não se aplica
 const GRUPOS=[["Organização",["inicio","lancamentos"]],["Controle",["ano","guardado","of"]],["Análises",["analises"]]];
-const ehPC=()=>matchMedia("(min-width:1024px)").matches;
 
 /* ---------------- menus ---------------- */
 const itemLateral=t=>'<button type="button" class="lateral__item'+(t==="analises"?" so-pc":"")+'" data-t="'+t+'" title="'+NOMES[t]+'">'+
@@ -133,13 +132,6 @@ export function abrir(t){
   window.scrollTo({top:0}); return carregar();
 }
 
-/* tela que ganha conteúdo na Fase 7 */
-function telaAnalises(){
-  $("#t-analises").innerHTML=ehPC()
-    ? vazio(ICO.analises,"Análises","Os filtros, tabela e gráficos do painel entram aqui na Fase 7. Até lá, use o painel atual.",{t:"Abrir painel",id:"anAbrir"})
-    : vazio(ICO.analises,"Disponível no computador","As análises precisam de uma tela de pelo menos 1024px de largura.");
-  const b=$("#anAbrir"); if(b) b.onclick=()=>location.href="painel.html";
-}
 
 export function carregar(){
   if(S.tela==="inicio") return telaInicio();

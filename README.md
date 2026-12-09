@@ -51,7 +51,14 @@ pessoa num gasto dividido, em percentual ou em valor.
 - Controle do que cada pessoa deve, com quitação em lote
 - Comprometimento dos meses futuros e fechamento anual
 - Acompanhamento de investimentos, separado do saldo corrente
-- Painel para computador (`painel.html`) com filtros globais, indicadores com variação,
+- App único e responsivo: menu lateral no computador (recolhido em tablets) e pílula de navegação
+  flutuante com botão "+" no celular; formulários abrem como gaveta inferior no celular e painel
+  lateral direito no computador
+- Telas: **Início** (gasto do dia a dia × média, categorias e orçamento, contas a pagar, resultado
+  do mês, patrimônio e avisos), **Lançamentos** (linha do tempo de meses, busca, extrato agrupado por dia,
+  abas por categoria e tipo, débito e caixa), **Ano** (fluxo de caixa e projeção de saldo),
+  **Investimentos**, **Open Finance** e **Ajustes**; a tela atual fica no endereço (`#inicio`, `#lancamentos`…)
+- Tela **Análises** (só em telas a partir de 1024px; `painel.html` redireciona para ela) com filtros globais, indicadores com variação,
   evolução mensal, gastos por categoria, filtro cruzado pelos gráficos, tabela de lançamentos,
   fluxo do dinheiro, realizado × orçamento (ou média), comprometimento futuro e calendário de gastos,
   patrimônio (investimentos e carteira de caixa), pessoas (rateios a receber),
@@ -60,25 +67,28 @@ pessoa num gasto dividido, em percentual ou em valor.
 ## Estrutura
 
 ```
-index.html            shell: head, HTML das telas, <script type="module" src="js/app.js">
-css/estilo.css         todo o CSS
+index.html            shell: menu lateral, topo, telas, pílula de navegação; <script type="module" src="js/app.js">
+css/estilo.css         CSS do app: tokens (cores, raios, espaçamentos, DM Sans), componentes e telas
+css/analises.css       CSS da tela Análises (regras presas a #t-analises)
 js/estado.js           estado global (S) e constantes (MESES, preparados)
 js/supabase-client.js  criação do client do Supabase
 js/util.js             helpers ($, esc, brl, num, toast, sheet/fechar…)
 js/auth.js             login, criação de conta, sessão
-js/nav.js              navegação entre telas, botão "+"
-js/mes.js              tela do mês e seus formulários (lançamento, fatura, orçamento…)
-js/ano.js              tela do ano
+js/ui.js               componentes visuais (card, selo, abas, estado vazio, skeleton, agrupamento por dia)
+js/nav.js              menu lateral, pílula, roteamento por #hash, seletor de mês, botão "+"
+js/inicio.js           tela Início (cards do mês)
+js/lancamentos.js      tela Lançamentos (linha do tempo, busca, extrato por dia)
+js/mes.js              linha de lançamento, deslizar/⋮ e formulários (lançamento, fatura, orçamento, entrada…)
+js/debito.js           visão Débito e caixa dentro de Lançamentos
+js/analises.js         tela Análises: reaproveita js/painel/* com a sessão do app
+js/ano.js              tela do ano e projeção de saldo
 js/guardado.js         tela de investimentos
 js/cadastros.js        categorias, contas, pessoas e convites
 js/puxar.js            puxar para atualizar
-painel.html            painel para computador (telas a partir de 1024px), com login próprio
-css/painel.css         layout do painel (carregado depois de estilo.css)
-js/painel/app.js       entrada do painel: sessão, carga dos dados, troca de seção por #hash
-js/painel/sessao.js    login do painel (entrar e recuperar senha)
+painel.html            redireciona para index.html#analises (links antigos do painel)
 js/painel/dados.js     busca única paginada + funções de agregação puras
 js/painel/filtros.js   filtros globais (período, categoria, conta, pessoa, valor, regime, débito)
-js/painel/secoes.js    mapa das seções do painel
+js/painel/secoes.js    mapa das seções da tela Análises
 js/painel/visao.js     seções Visão geral (KPIs, evolução, treemap) e Lançamentos
 js/painel/fluxo.js     seção Fluxo e compromissos (sankey, categorias no tempo, realizado × referência,
                        comprometido nos próximos 24 meses, calendário de gastos)

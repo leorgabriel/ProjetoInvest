@@ -1,0 +1,101 @@
+/* Tela Análises (só ≥1024px). Vem do antigo css/painel.css, com cada regra presa a #t-analises
+   para não colidir com as classes do app (.grade, .nota, .cartao…). */
+/* ---------- faixa de filtros ---------- */
+#t-analises #filtros{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 14px;padding:14px 28px}
+#t-analises #filtros .campo{gap:5px}
+#t-analises #filtros .campo > span{font-size:.7rem}
+#t-analises #filtros .inp{height:38px;border-radius:10px;font-size:.88rem;padding:0 10px;min-width:130px}
+#t-analises #filtros select.inp{padding-right:32px}
+#t-analises #filtros input[type=month].inp{min-width:150px;color-scheme:dark}
+#t-analises #filtros .seg button{padding:8px 12px;font-size:.78rem}
+#t-analises #filtros .sw{padding:0;gap:10px;font-size:.84rem;height:38px}
+#t-analises #filtros .grupoF{display:flex;flex-direction:column;gap:5px}
+#t-analises #filtros .grupoF > span{font-size:.7rem;color:var(--mu);font-weight:500}
+#t-analises #filtros .limpar{height:38px;font-size:.8rem;color:var(--mu);padding:0 8px}
+#t-analises #filtros .limpar:hover{color:var(--tx)}
+
+/* ---------- conteúdo ---------- */
+#t-analises .pTitulo{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
+#t-analises .pTitulo h1{font-size:1.35rem;margin:0}
+#t-analises .pTitulo .mu{font-size:.82rem}
+#t-analises .grade{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+#t-analises .cartao{grid-column:span 12;background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);
+  padding:16px 18px;min-width:0}
+#t-analises .cartao.c3{grid-column:span 3} #t-analises .cartao.c4{grid-column:span 4} #t-analises .cartao.c6{grid-column:span 6}
+#t-analises .cartao.c8{grid-column:span 8}
+#t-analises .cartao h3{margin:0 0 12px;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);font-weight:600}
+#t-analises .cartao .big{font-size:1.6rem;font-weight:700;letter-spacing:-.02em}
+#t-analises .cartao .sub{font-size:.8rem;color:var(--mu);margin-top:4px}
+#t-analises .construcao{padding:40px;text-align:center;color:var(--mu);border:1px dashed var(--bd);border-radius:var(--r)}
+
+#t-analises .cabC{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+#t-analises .cabC h3{margin:0}
+#t-analises .dica{font-size:.74rem;color:var(--mu);margin-top:6px}
+#t-analises .nota{font-size:.8rem;color:var(--mu);background:var(--s1);border:1px solid var(--bd);border-left:3px solid var(--ac);
+  border-radius:10px;padding:9px 12px;margin-bottom:14px;line-height:1.45}
+#t-analises .nota.er{color:#ffc2cc;border-left-color:var(--er)}
+#t-analises .sw.mini{padding:0;font-size:.78rem;color:var(--mu);gap:8px}
+#t-analises .sw.mini input{transform:scale(.8);transform-origin:right center}
+
+#t-analises .cartao.c5{grid-column:span 5} #t-analises .cartao.c7{grid-column:span 7}
+#t-analises .resumoLinha{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.82rem;color:var(--mu);margin-bottom:10px}
+#t-analises .resumoLinha b{color:var(--tx);font-weight:650}
+
+/* KPIs */
+#t-analises .kpiRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+#t-analises .kpiP{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;min-width:0}
+#t-analises .kpiP h3{margin:0 0 8px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);font-weight:600}
+#t-analises .kpiP .big{font-size:1.4rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t-analises .kpiP .sub{font-size:.74rem;color:var(--mu);margin-top:2px}
+#t-analises .kpiP .var{font-size:.74rem;color:var(--mu);margin-top:8px}
+#t-analises .kpiP .var span{font-weight:650}
+
+/* filtro cruzado */
+#t-analises .chipsX{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;font-size:.8rem}
+#t-analises .chipsX .chip{padding:5px 11px;font-size:.78rem}
+#t-analises .chipsX .chip b{margin-left:4px;opacity:.8}
+
+/* tabela de lançamentos */
+#t-analises .tabTopo{margin-bottom:10px}
+#t-analises .tabTopo .inp{height:38px;border-radius:10px;font-size:.88rem;max-width:360px}
+#t-analises .tabRolo{overflow-x:auto}
+#t-analises .tabL th{cursor:pointer;user-select:none;white-space:nowrap;text-align:left}
+#t-analises .tabL th.n,#t-analises .tabL td.n{text-align:right}
+#t-analises .tabL td{text-align:left;white-space:nowrap}
+#t-analises .tabL td:nth-child(3){white-space:normal;min-width:220px}
+#t-analises .tabL th:hover{color:var(--tx)}
+#t-analises .tabL th.on{color:var(--tx)}
+#t-analises .tabL th.on::after{content:" " attr(data-dir);font-size:.65rem}
+#t-analises .tabL tbody tr:hover td{background:var(--s2)}
+#t-analises .tabL .dotT{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+#t-analises .tabRodape{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:.82rem}
+#t-analises .tabRodape .pag{display:flex;align-items:center;gap:10px;color:var(--mu)}
+#t-analises .tabRodape .pag button{width:30px;height:30px;border-radius:8px;background:var(--s2);border:1px solid var(--bd);font-size:1rem}
+#t-analises .tabRodape .pag button:disabled{opacity:.35;cursor:default}
+
+
+/* 6.3 fora do padrão e 6.5 exportação */
+#t-analises .tabTopo{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#t-analises .tabTopo .inp{flex:1 1 260px}
+#t-analises .tabTopo .exportar{margin-left:auto;padding:8px 14px;font-size:.8rem}
+#t-analises .bdg.anom{background:#3a2a0c;color:var(--wr);cursor:help}
+
+/* 6.1 Patrimônio e 6.2 Pessoas */
+#t-analises .kpiRow.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#t-analises .pessoasRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+#t-analises .tabL tr.inativa td{color:var(--mu)}
+#t-analises .objBar{height:6px;background:var(--s2);border-radius:4px;overflow:hidden;width:120px;margin-bottom:3px}
+#t-analises .objBar i{display:block;height:100%;background:var(--ac);border-radius:4px}
+
+
+/* ---------- casca da tela dentro do app (redesign, Fase 7) ---------- */
+#t-analises{padding-top:var(--e3)}
+#t-analises .an-topo{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);margin-bottom:var(--e3)}
+#t-analises #filtros{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 14px;padding:var(--e3) var(--e4);
+  margin-bottom:var(--e4);background:var(--s1);border:1px solid var(--bd);border-radius:var(--r-lg)}
+#t-analises #conteudo{padding:0 0 40px}
+#t-analises .cartao,#t-analises .kpiP{border-radius:var(--r-lg)}
+#t-analises .cartao h3,#t-analises .kpiP h3{font-size:var(--f-sm);letter-spacing:0;text-transform:none;color:var(--tx2)}
+#t-analises .nota{border-radius:var(--r)}
+#t-analises .bdg.anom{background:var(--wr-s)}
+@media(min-width:1024px){#app .wrap:has(#t-analises.on){max-width:1400px}}
