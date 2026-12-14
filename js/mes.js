@@ -113,7 +113,7 @@ export function sheetNovoLancamento(){
       C.cat.map(c=>'<option value="'+c.id+'">'+esc(c.nome)+'</option>').join("")+'</select></label>'+
     '<label class="campo"><span>Forma de pagamento</span><select class="inp" id="nConta"><option value="">—</option>'+
       C.contas.map(c=>'<option value="'+c.id+'">'+esc(c.nome)+'</option>').join("")+'</select></label></div>'+
-    segSinal("n",false)+
+    segSinal("n",false,null)+
     '<div id="nExtra"></div>'+
     '<div class="grupo" style="margin-top:18px"><span>Dividir com alguém</span></div>'+
     '<div class="chips" id="nPessoas">'+C.pessoas.map(p=>
@@ -177,7 +177,7 @@ export function sheetNovoLancamento(){
   ligarSinal(bg,"n");
   bg.querySelector("#nConta").onchange=ev=>{
     const deb=contaEhDebito(ev.target.value), bp=bg.querySelector('#nmModo [data-m="parcelado"]');
-    bg.querySelector("#nSinal").classList.toggle("hide",!deb);
+    rotularSinal(bg,"n",ev.target.value);
     bp.disabled=deb; bp.style.opacity=deb?.35:"";
     if(deb && modo==="parcelado"){ bg.querySelector('#nmModo [data-m="avista"]').click();
       toast("Débito sai da conta na hora, então não é parcelado. Lançado como à vista."); }
@@ -216,7 +216,8 @@ export function sheetNovoLancamento(){
     const catId=bg.querySelector("#nCat").value||null;
     const contaId=bg.querySelector("#nConta").value||null;
     let valor=modo==="parcelado"?valorParcela():valorDigitado;
-    if(contaEhDebito(contaId)) valor=aplicaSinal(bg,"n",valor);
+    if(temSinal(contaId)) valor=aplicaSinal(bg,"n",valor);
+    if(valor<0 && modo!=="avista") return toast("Pagamento antecipado ou entrada: use À vista.","e");
     if(modo==="parcelado" && contaEhDebito(contaId))
       return toast("Débito não é parcelado. Escolha À vista ou outra forma de pagamento.","e");
 
@@ -280,11 +281,22 @@ export function sheetNovoLancamento(){
   };
 }
 
-/* débito: saída (positivo) ou entrada (negativo) */
-function segSinal(p,entrada,oculto=true){
-  return '<div class="campo'+(oculto?" hide":"")+'" id="'+p+'Sinal" style="margin-bottom:12px"><span>No débito, esse valor é</span>'+
-    '<div class="seg sinal"><button type="button" data-sn="saida"'+(entrada?"":' class="on"')+'>Saída</button>'+
-    '<button type="button" data-sn="entrada"'+(entrada?' class="on"':"")+'>Entrada</button></div></div>';
+/* débito: saída (positivo) ou entrada (negativo); crédito: compra (positivo) ou pagamento antecipado (negativo) */
+const contaEhCredito=id=>!!id && (S.cad?.todasContas||[]).find(c=>c.id===id)?.especie==="credito";
+const temSinal=id=>contaEhDebito(id)||contaEhCredito(id);
+const rotSinal=cred=>cred?["Na fatura, esse valor é","Compra","Pagamento antecipado"]:["No débito, esse valor é","Saída","Entrada"];
+function segSinal(p,entrada,conta){
+  const r=rotSinal(contaEhCredito(conta));
+  return '<div class="campo'+(temSinal(conta)?"":" hide")+'" id="'+p+'Sinal" style="margin-bottom:12px"><span>'+r[0]+'</span>'+
+    '<div class="seg sinal"><button type="button" data-sn="saida"'+(entrada?"":' class="on"')+'>'+r[1]+'</button>'+
+    '<button type="button" data-sn="entrada"'+(entrada?' class="on"':"")+'>'+r[2]+'</button></div></div>';
+}
+function rotularSinal(bg,p,conta){
+  const box=bg.querySelector("#"+p+"Sinal"), r=rotSinal(contaEhCredito(conta));
+  box.classList.toggle("hide",!temSinal(conta));
+  box.querySelector("span").textContent=r[0];
+  box.querySelector('[data-sn="saida"]').textContent=r[1];
+  box.querySelector('[data-sn="entrada"]').textContent=r[2];
 }
 function ligarSinal(bg,p){
   bg.querySelectorAll("#"+p+"Sinal [data-sn]").forEach(b=>b.onclick=()=>
@@ -298,7 +310,7 @@ export function formHTML(x){
   return '<label class="campo"><span>Descrição</span><input class="inp" id="fDesc" value="'+
       esc(x.descricao||"")+'"></label>'+
     '<div class="linha2"><label class="campo"><span>Valor</span><input class="inp" id="fValor" inputmode="decimal" value="'+
-      (contaEhDebito(x.conta_id)?Math.abs(x.valor):Number(x.valor)).toFixed(2).replace(".",",")+'"></label>'+
+      (temSinal(x.conta_id)?Math.abs(x.valor):Number(x.valor)).toFixed(2).replace(".",",")+'"></label>'+
     '<label class="campo"><span>Data</span><input class="inp" type="date" id="fData" value="'+
       (x.data_compra||"")+'"></label></div>'+
     '<div class="linha2"><label class="campo"><span>Categoria</span><select class="inp" id="fCat"><option value="">—</option>'+
@@ -307,13 +319,12 @@ export function formHTML(x){
     '<label class="campo"><span>Forma de pagamento</span><select class="inp" id="fConta"><option value="">—</option>'+
       C.todasContas.map(c=>'<option value="'+c.id+'"'+(c.id===x.conta_id?" selected":"")+'>'+esc(c.nome)+'</option>').join("")+
       '</select></label></div>'+
-    segSinal("f",x.valor<0,!contaEhDebito(x.conta_id))+
+    segSinal("f",x.valor<0,x.conta_id)+
     '<div style="height:14px"></div><button class="btn" id="fOk">Salvar</button>';
 }
 export function formEventos(bg,x){
   ligarSinal(bg,"f");
-  bg.querySelector("#fConta").addEventListener("change",ev=>
-    bg.querySelector("#fSinal").classList.toggle("hide",!contaEhDebito(ev.target.value)));
+  bg.querySelector("#fConta").addEventListener("change",ev=>rotularSinal(bg,"f",ev.target.value));
   bg.querySelector("#fOk").onclick=async e=>{
     const btn=e.currentTarget;
     const desc=bg.querySelector("#fDesc").value.trim();
@@ -321,7 +332,7 @@ export function formEventos(bg,x){
     let valor=num(bg.querySelector("#fValor").value);
     if(!desc) return toast("Informe a descrição.","e");
     if(isNaN(valor)||valor===0) return toast("Informe um valor.","e");
-    if(contaEhDebito(contaId)) valor=aplicaSinal(bg,"f",valor);
+    if(temSinal(contaId)) valor=aplicaSinal(bg,"f",valor);
     const dataNova=bg.querySelector("#fData").value||null;
     const dados={descricao:desc,valor,data_compra:dataNova,
       categoria_id:bg.querySelector("#fCat").value||null,
