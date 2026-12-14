@@ -33,7 +33,8 @@ export async function telaOF(){
 
   const linha=t=>{
     const c=C.estado(t);
-    return '<div class="item"'+(c?' data-pg="'+esc(t.pluggy_id)+'" style="cursor:pointer"':'')+'><span class="dot" style="background:'+(t.status==="PENDING"?"var(--wr)":"var(--ok)")+'"></span>'+
+    return '<div class="item"'+(c?' data-pg="'+esc(t.pluggy_id)+'" style="cursor:pointer"':'')+'>'+(!c?'':'<span title="'+(c==="falta"?"não lançado no app":c==="ignorado"?"ignorado":"conciliado")+'" style="flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:700;'+
+      (c==="falta"?'background:var(--wr-s);color:var(--wr)">!':c==="ignorado"?'background:var(--s2);color:var(--mu)">–':'background:var(--ok-s);color:var(--ok)">✓')+'</span>')+''+
     '<span class="ct"><span class="nm">'+esc(t.descricao)+
     (t.parcelas_total?' <span class="bdg">'+t.parcela_num+'/'+t.parcelas_total+'</span>':'')+'</span>'+
     '<span class="mt">'+t.data.split("-").reverse().join("/")+' · '+esc(t.categoria||"sem categoria")+
