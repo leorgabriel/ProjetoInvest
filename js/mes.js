@@ -557,25 +557,56 @@ export function sheetEntrada(x){
       'placeholder="0,00" value="'+(novo?"":Number(x.valor).toFixed(2).replace(".",","))+'"></label>'+
     '<label class="sw">Repete todo mês<input type="checkbox" id="eRec"'+(x.recorrente?" checked":"")+'></label>'+
     '<label class="sw">Já recebida<input type="checkbox" id="eOk"'+(x.recebido?" checked":"")+'></label>'+
-    '<div class="mu" style="font-size:.76rem;margin:6px 0 0">Marcada para repetir, ela é criada sozinha '+
+    (novo||!x.recorrente?"":
+      '<div class="campo" id="eEscBox" style="margin:10px 0 0"><span>Aplicar a alteração em</span>'+
+      '<div class="seg sinal"><button type="button" data-esc="mes" class="on">Só este mês</button>'+
+      '<button type="button" data-esc="seg">Este e os próximos</button></div></div>')+
+    '<div class="mu" id="eDica" style="font-size:.76rem;margin:6px 0 0">Marcada para repetir, ela é criada sozinha '+
     'quando você abrir um mês novo.</div>'+
     '<div style="height:14px"></div><button class="btn" id="eSalvar">'+(novo?"Criar":"Salvar")+'</button>'+
     (novo?"":'<div style="height:10px"></div><button class="btn per" id="eDel">Excluir</button>'));
+
+  /* entrada recorrente: escolher se a alteração vale só para este mês ou também para os seguintes */
+  let esc_="mes";
+  const escBox=bg.querySelector("#eEscBox"), dica=bg.querySelector("#eDica");
+  const dicaTxt=()=>{ if(!dica) return;
+    dica.textContent=esc_==="seg"&&escBox&&!escBox.classList.contains("hide")
+      ?"Descrição e valor mudam neste mês e nos meses seguintes já criados. Os meses anteriores "+
+       "e o \"Já recebida\" de cada mês continuam como estão."
+      :"Marcada para repetir, ela é criada sozinha quando você abrir um mês novo."; };
+  bg.querySelectorAll("[data-esc]").forEach(b=>b.onclick=()=>{
+    esc_=b.dataset.esc;
+    bg.querySelectorAll("[data-esc]").forEach(o=>o.classList.toggle("on",o===b));
+    dicaTxt();
+  });
+  if(escBox) bg.querySelector("#eRec").addEventListener("change",e=>{
+    escBox.classList.toggle("hide",!e.target.checked); dicaTxt(); });
 
   bg.querySelector("#eSalvar").onclick=async ev=>{
     const btn=ev.currentTarget;
     const d=bg.querySelector("#eDesc").value.trim(), v=num(bg.querySelector("#eValor").value);
     if(!d) return toast("Informe a descrição.","e");
     if(isNaN(v)) return toast("Informe um valor válido.","e");
-    const rec=bg.querySelector("#eOk").checked;
-    const dados={descricao:d,valor:v,recorrente:bg.querySelector("#eRec").checked,
+    const rec=bg.querySelector("#eOk").checked, repete=bg.querySelector("#eRec").checked;
+    const dados={descricao:d,valor:v,recorrente:repete,
       recebido:rec,data_recebimento:rec?hojeISO():null};
+    const seguintes=!novo&&x.recorrente&&repete&&esc_==="seg";
     btn.disabled=true; btn.textContent="Salvando…";
     const {error}=novo?await sb.from("entrada").insert({...dados,competencia:comp()})
                       :await sb.from("entrada").update(dados).eq("id",x.id);
+    let nSeg=0, e2=null;
+    if(!error&&seguintes){
+      // meses seguintes já criados: mesma entrada recorrente (pelo nome antigo); "recebido" fica como está
+      const r=await sb.from("entrada").update({descricao:d,valor:v})
+        .eq("descricao",x.descricao).eq("recorrente",true).gt("competencia",x.competencia).select("id");
+      e2=r.error; nSeg=r.data?.length||0;
+    }
     btn.disabled=false; btn.textContent=novo?"Criar":"Salvar";
     if(error) return erro(error);
-    fechar(); toast("Salvo."); carregar();
+    if(e2){ fechar(); carregar();
+      return toast(e2.code==="23505"?"Este mês foi salvo, mas algum mês seguinte já tem uma entrada com esse nome. "+
+        "Os meses seguintes não foram alterados.":"Este mês foi salvo, mas não deu para alterar os meses seguintes.","e"); }
+    fechar(); toast(seguintes?"Salvo neste mês e em "+nSeg+" mês(es) seguinte(s).":"Salvo."); carregar();
   };
 
   const d=bg.querySelector("#eDel");
