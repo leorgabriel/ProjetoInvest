@@ -669,7 +669,25 @@ async function sheetEditarFixo(x){
       '<div class="mu" style="font-size:.76rem;margin:4px 0 0">Os meses já lançados dessa conta são '+
       'atualizados automaticamente com o número de parcela correspondente.</div></div>'+
     '<label class="sw">Conta ativa<input type="checkbox" id="rAtivo"'+(rec.ativo?" checked":"")+'></label>'+
+    '<div class="campo" style="margin:10px 0 0"><span>Aplicar nome e valor em</span>'+
+    '<div class="seg sinal"><button type="button" data-esc="mes" class="on">Só este mês</button>'+
+    '<button type="button" data-esc="seg">Este e os próximos</button></div></div>'+
+    '<div class="mu" id="rDica" style="font-size:.76rem;margin:6px 0 0"></div>'+
     '<div style="height:14px"></div><button class="btn" id="rOk">Salvar</button>');
+
+  /* nome e valor: só o lançamento deste mês, ou também a conta e os meses seguintes já criados */
+  let esc_="mes";
+  const dica=bg.querySelector("#rDica");
+  const dicaTxt=()=>{ dica.textContent=esc_==="seg"
+    ?"Nome e valor mudam em "+mesRef+", nos meses seguintes já criados e nos que forem criados depois. "+
+     "Os meses anteriores e o \"Pago\" de cada mês continuam como estão."
+    :"Nome e valor mudam só em "+mesRef+". Os outros meses continuam com o valor de antes."; };
+  dicaTxt();
+  bg.querySelectorAll("[data-esc]").forEach(b=>b.onclick=()=>{
+    esc_=b.dataset.esc;
+    bg.querySelectorAll("[data-esc]").forEach(o=>o.classList.toggle("on",o===b));
+    dicaTxt();
+  });
 
   bg.querySelector("#rTemPrazo").onchange=ev=>
     bg.querySelector("#rParcBox").classList.toggle("hide",!ev.target.checked);
@@ -688,9 +706,12 @@ async function sheetEditarFixo(x){
       if(!parcAtual||!parcTotal||parcAtual>parcTotal)
         return toast("Informe a parcela atual e o total de parcelas corretamente.","e");
     }
+    const seguintes=esc_==="seg";
     btn.disabled=true; btn.textContent="Salvando…";
     const {data,error:e2}=await sb.rpc("definir_recorrencia",{p:{
-      id:rec.id,nome,valor_padrao:valor,
+      id:rec.id,
+      // "Só este mês": a conta guarda o nome e o valor de antes (vale para os meses ainda não criados)
+      nome:seguintes?nome:rec.nome, valor_padrao:seguintes?valor:rec.valor_padrao,
       categoria_id:bg.querySelector("#rCat").value||null,
       conta_id:bg.querySelector("#rConta").value||null,
       dia_vencimento:bg.querySelector("#rVenc").value||null,
@@ -700,9 +721,17 @@ async function sheetEditarFixo(x){
       competencia_referencia:temPrazoAgora?x.competencia:null,
       ativo:bg.querySelector("#rAtivo").checked
     }});
+    if(e2){ btn.disabled=false; btn.textContent="Salvar"; return erro(e2); }
+    // lançamentos já criados: este mês, ou este e os seguintes. "Pago" de cada mês fica como está.
+    let q=sb.from("lancamento").update({descricao:nome,valor}).eq("recorrencia_id",rec.id);
+    q=seguintes?q.gte("competencia",x.competencia):q.eq("id",x.id);
+    const mudouEste=nome!==x.descricao||Math.abs(valor-Number(x.valor))>=0.005;
+    const r=(seguintes||mudouEste)?await q.select("id"):{data:[],error:null};
     btn.disabled=false; btn.textContent="Salvar";
-    if(e2) return erro(e2);
-    fechar(); toast("Salvo. "+(data?.atualizados||0)+" lançamento(s) atualizado(s)."); carregar();
+    fechar(); carregar();
+    if(r.error) return toast("A conta foi salva, mas não deu para alterar o nome e o valor dos meses já criados.","e");
+    const n=r.data?.length||0;
+    toast(seguintes?"Salvo em "+mesRef+" e em "+Math.max(n-1,0)+" mês(es) seguinte(s).":"Salvo.");
   };
 }
 
