@@ -115,10 +115,7 @@ export function sheetNovoLancamento(){
       C.contas.map(c=>'<option value="'+c.id+'">'+esc(c.nome)+'</option>').join("")+'</select></label></div>'+
     segSinal("n",false,null)+
     '<div id="nExtra"></div>'+
-    '<div class="grupo" style="margin-top:18px"><span>Dividir com alguém</span></div>'+
-    '<div class="chips" id="nPessoas">'+C.pessoas.map(p=>
-      '<button type="button" class="chip" data-p="'+p.id+'">'+esc(p.nome)+'</button>').join("")+'</div>'+
-    '<div id="nRateios"></div>'+
+    htmlRateios("n")+
     '<div style="height:16px"></div><button class="btn" id="nOk">Lançar</button>');
 
   const extra=bg.querySelector("#nExtra");
@@ -188,24 +185,7 @@ export function sheetNovoLancamento(){
     bg.querySelector("#nDataBox").classList.toggle("hide",modo==="fixo");
   });
 
-  const pessoasSel=new Set();
-  function pintaRateios(){
-    const rt=bg.querySelector("#nRateios");
-    if(!pessoasSel.size){ rt.innerHTML=""; return; }
-    rt.innerHTML=[...pessoasSel].map(pid=>{
-      const nome=(C.pessoas.find(p=>p.id===pid)||{}).nome||"";
-      return '<div class="rat"><span class="nm">'+esc(nome)+'</span>'+
-        '<select class="inp un" data-rt="'+pid+'" data-f="tipo">'+
-        '<option value="percentual">%</option><option value="valor">R$</option></select>'+
-        '<input class="inp qtd" data-rt="'+pid+'" data-f="qtd" inputmode="decimal" placeholder="0"></div>';
-    }).join("");
-  }
-  bg.querySelectorAll("#nPessoas .chip").forEach(b=>b.onclick=()=>{
-    const pid=b.dataset.p;
-    b.classList.toggle("on");
-    b.classList.contains("on")?pessoasSel.add(pid):pessoasSel.delete(pid);
-    pintaRateios();
-  });
+  const rat=ligarRateios(bg,"n");
 
   bg.querySelector("#nOk").onclick=async e=>{
     const btn=e.currentTarget;
@@ -221,14 +201,8 @@ export function sheetNovoLancamento(){
     if(modo==="parcelado" && contaEhDebito(contaId))
       return toast("Débito não é parcelado. Escolha À vista ou outra forma de pagamento.","e");
 
-    let rateios=[], invalido=false;
-    pessoasSel.forEach(pid=>{
-      const tp=bg.querySelector('[data-rt="'+pid+'"][data-f="tipo"]').value;
-      const q=num(bg.querySelector('[data-rt="'+pid+'"][data-f="qtd"]').value);
-      if(isNaN(q)||q<=0) invalido=true;
-      rateios.push({pessoa_id:pid,percentual:tp==="percentual"?q:null,valor:tp==="valor"?q:null});
-    });
-    if(invalido) return toast("Preencha o valor da divisão de cada pessoa.","e");
+    const {rateios,msg}=rat.ler();
+    if(msg) return toast(msg,"e");
 
     let iniFixo=null, mesesFixo=null;
     if(modo==="fixo"){
@@ -304,6 +278,62 @@ function ligarSinal(bg,p){
 }
 const aplicaSinal=(bg,p,v)=>bg.querySelector("#"+p+'Sinal [data-sn="entrada"].on')?-Math.abs(v):Math.abs(v);
 
+/* ---------------- dividir com alguém (novo e editar) ----------------
+   Chips das pessoas + uma linha "% ou R$" por pessoa escolhida. iniciais: rateios já salvos
+   do lançamento (editar). ler() devolve {rateios:[{pessoa_id,percentual,valor}], msg} (msg = erro). */
+const chipPessoa=(id,nome,on)=>'<button type="button" class="chip'+(on?" on":"")+'" data-p="'+id+'">'+esc(nome)+'</button>';
+function htmlRateios(p){
+  return '<div class="grupo" style="margin-top:18px"><span>Dividir com alguém</span></div>'+
+    '<div class="chips" id="'+p+'Pessoas">'+S.cad.pessoas.map(x=>chipPessoa(x.id,x.nome)).join("")+'</div>'+
+    '<div id="'+p+'Rateios"></div>';
+}
+function ligarRateios(bg,p,iniciais=[]){
+  const C=S.cad, box=bg.querySelector("#"+p+"Pessoas"), rt=bg.querySelector("#"+p+"Rateios");
+  const sel=new Map();   // pessoa_id -> {tipo, qtd (texto digitado), recebido}
+  const nomeDe=pid=>(C.todasPessoas.find(x=>x.id===pid)||{}).nome||"";
+  const txt=v=>String(Number(v)).replace(".",",");
+  iniciais.forEach(r=>{
+    sel.set(r.pessoa_id,{tipo:r.valor!=null?"valor":"percentual",qtd:txt(r.valor!=null?r.valor:r.percentual),recebido:r.recebido});
+    const b=box.querySelector('[data-p="'+r.pessoa_id+'"]');
+    if(b) b.classList.add("on");          // pessoa inativa com divisão salva: aparece também
+    else box.insertAdjacentHTML("beforeend",chipPessoa(r.pessoa_id,nomeDe(r.pessoa_id),true));
+  });
+  const guarda=()=>sel.forEach((v,pid)=>{
+    const tp=rt.querySelector('[data-rt="'+pid+'"][data-f="tipo"]'), q=rt.querySelector('[data-rt="'+pid+'"][data-f="qtd"]');
+    if(tp){ v.tipo=tp.value; v.qtd=q.value; }
+  });
+  function pinta(){
+    rt.innerHTML=[...sel].map(([pid,v])=>
+      '<div class="rat"><span><span class="nm">'+esc(nomeDe(pid))+'</span>'+
+        (v.recebido?'<span class="mt">já recebido</span>':'')+'</span>'+
+      '<select class="inp un" data-rt="'+pid+'" data-f="tipo">'+
+        '<option value="percentual"'+(v.tipo==="percentual"?" selected":"")+'>%</option>'+
+        '<option value="valor"'+(v.tipo==="valor"?" selected":"")+'>R$</option></select>'+
+      '<input class="inp qtd" data-rt="'+pid+'" data-f="qtd" inputmode="decimal" placeholder="0" value="'+esc(v.qtd||"")+'"></div>'
+    ).join("");
+  }
+  box.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{
+    const pid=b.dataset.p, v=sel.get(pid);
+    if(v&&v.recebido) return toast(nomeDe(pid)+" já pagou essa parte. Marque como não recebido em A receber antes de tirar.","e");
+    guarda();
+    b.classList.toggle("on");
+    b.classList.contains("on")?sel.set(pid,{tipo:"percentual",qtd:""}):sel.delete(pid);
+    pinta();
+  });
+  pinta();
+  return {ler(){
+    guarda();
+    const rateios=[]; let msg=null;
+    sel.forEach((v,pid)=>{
+      const q=num(v.qtd);
+      if(isNaN(q)||q<=0) msg="Preencha o valor da divisão de cada pessoa.";
+      else if(v.tipo==="percentual"&&q>100) msg="A divisão em % vai até 100.";
+      rateios.push({pessoa_id:pid,percentual:v.tipo==="percentual"?q:null,valor:v.tipo==="valor"?q:null});
+    });
+    return {rateios,msg};
+  }};
+}
+
 /* ---------------- editar lançamento ---------------- */
 export function formHTML(x){
   const C=S.cad;
@@ -320,11 +350,24 @@ export function formHTML(x){
       C.todasContas.map(c=>'<option value="'+c.id+'"'+(c.id===x.conta_id?" selected":"")+'>'+esc(c.nome)+'</option>').join("")+
       '</select></label></div>'+
     segSinal("f",x.valor<0,x.conta_id)+
+    '<div id="fDivBox" class="hide">'+htmlRateios("f")+'</div>'+
     '<div style="height:14px"></div><button class="btn" id="fOk">Salvar</button>';
 }
 export function formEventos(bg,x){
   ligarSinal(bg,"f");
   bg.querySelector("#fConta").addEventListener("change",ev=>rotularSinal(bg,"f",ev.target.value));
+  /* divisão: carrega o que já está salvo neste lançamento. Até chegar, Salvar fica desligado;
+     se não der para carregar, a seção some e o Salvar não mexe na divisão. */
+  const ok=bg.querySelector("#fOk");
+  let rat=null, antes=[];
+  ok.disabled=true;
+  sb.from("rateio").select("id,pessoa_id,percentual,valor,recebido").eq("lancamento_id",x.id).then(({data,error})=>{
+    ok.disabled=false;
+    if(error) return;
+    antes=data||[];
+    bg.querySelector("#fDivBox").classList.remove("hide");
+    rat=ligarRateios(bg,"f",antes);
+  });
   bg.querySelector("#fOk").onclick=async e=>{
     const btn=e.currentTarget;
     const desc=bg.querySelector("#fDesc").value.trim();
@@ -333,6 +376,8 @@ export function formEventos(bg,x){
     if(!desc) return toast("Informe a descrição.","e");
     if(isNaN(valor)||valor===0) return toast("Informe um valor.","e");
     if(temSinal(contaId)) valor=aplicaSinal(bg,"f",valor);
+    const lidos=rat?rat.ler():null;
+    if(lidos&&lidos.msg) return toast(lidos.msg,"e");
     const dataNova=bg.querySelector("#fData").value||null;
     const dados={descricao:desc,valor,data_compra:dataNova,
       categoria_id:bg.querySelector("#fCat").value||null,
@@ -358,15 +403,40 @@ export function formEventos(bg,x){
       // série sem data antiga: mantém a competência atual
     }
     const {error}=await sb.from("lancamento").update(dados).eq("id",x.id);
+    if(error){ btn.disabled=false; btn.textContent="Salvar"; return erro(error); }
+    const eRat=lidos?await salvarRateios(x.id,antes,lidos.rateios):null;
     btn.disabled=false; btn.textContent="Salvar";
-    if(error) return erro(error);
     fechar();
+    if(eRat){ toast("O lançamento foi salvo, mas a divisão não: "+(eRat.message||eRat),"e"); carregar(); return; }
     if(dados.competencia && dados.competencia!==x.competencia){
       const i=+dados.competencia.slice(5,7)-1;
       toast("Salvo. Movido para a fatura de "+MESES[i]+"/"+dados.competencia.slice(2,4)+".");
     } else toast("Salvo.");
     carregar();
   };
+}
+
+/* grava a divisão do lançamento: tira quem saiu, ajusta quem mudou e inclui quem entrou.
+   Quem já pagou mantém o "recebido". Devolve o erro, se houver. */
+async function salvarRateios(lid,antes,depois){
+  const novo=new Map(depois.map(r=>[r.pessoa_id,r]));
+  const sai=antes.filter(r=>!novo.has(r.pessoa_id)).map(r=>r.id);
+  const igual=(a,b)=>(a==null&&b==null)||(a!=null&&b!=null&&Math.abs(Number(a)-Number(b))<0.005);
+  const muda=antes.filter(r=>{const n=novo.get(r.pessoa_id);
+    return n&&!(igual(r.percentual,n.percentual)&&igual(r.valor,n.valor));});
+  const entra=depois.filter(r=>!antes.some(a=>a.pessoa_id===r.pessoa_id));
+  if(sai.length){ const {error}=await sb.from("rateio").delete().in("id",sai); if(error) return error; }
+  for(const r of muda){
+    const n=novo.get(r.pessoa_id);
+    const {error}=await sb.from("rateio").update({percentual:n.percentual,valor:n.valor}).eq("id",r.id);
+    if(error) return error;
+  }
+  if(entra.length){
+    const {error}=await sb.from("rateio").insert(entra.map(r=>({lancamento_id:lid,pessoa_id:r.pessoa_id,
+      percentual:r.percentual,valor:r.valor})));
+    if(error) return error;
+  }
+  return null;
 }
 
 /* ---------------- fatura ---------------- */
